@@ -1,0 +1,1 @@
+1. Scaffold and status APIs. 2. SQLite/migrations and serialized jobs. 3. OBS connection/recording discovery. 4. CapCut compatibility spike. 5. Verified export and packaging. 6. Optional TikTok Studio.

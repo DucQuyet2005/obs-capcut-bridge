@@ -1,0 +1,1 @@
+Windows-native local-first modular monolith; CapCut owns editing/rendering. Never claim integrations without real success. Keep credentials local; exclude secrets and runtime media/database/cache/logs. Do not mutate originals. Serialize CapCut UI through one worker.

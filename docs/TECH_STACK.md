@@ -1,0 +1,3 @@
+Frontend: React 19, TypeScript 5.7, Vite 6, TanStack Router/Query, Tailwind CSS v4, Bun 1.3.14, ESLint 9, Prettier 3, Vitest 2, Playwright 1.65. The current shell uses native CSS and semantic links; shadcn/ui primitives have not been added yet.
+Backend: CPython 3.11.18 in a uv-managed project environment, selected after auditing installed Windows Python versions; FastAPI, Pydantic Settings, SQLAlchemy, Alembic, SQLite, Uvicorn, Structlog.
+Optional adapters: obsws-python 1.8.1; pyCapCut 0.0.4; pywinauto 0.6.9; PyAutoGUI 0.9.54; OpenCV 4.14.0.94. Dependency resolution was checked on installed CPython 3.10.22, 3.11.0, 3.11.18, and 3.13.1; actual installation/import validation was performed in 3.11.18. The project pins supported Python to 3.11.

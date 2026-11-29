@@ -1,0 +1,1 @@
+Initial phase: application shell, health/system/OBS status APIs and workflow routes. Recording capture and editing/export remain later phases. Do not report false success.

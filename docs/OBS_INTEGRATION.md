@@ -1,0 +1,1 @@
+OBS WebSocket defaults to 127.0.0.1:4455, configurable. Status currently disconnected. Connection and event discovery are not implemented.

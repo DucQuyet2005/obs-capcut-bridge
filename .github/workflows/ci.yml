@@ -1,0 +1,31 @@
+name: Windows CI
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+      - name: Install backend
+        run: uv sync --project backend --extra dev
+      - name: Backend lint and tests
+        working-directory: backend
+        run: |
+          uv run --project . ruff check app tests alembic
+          uv run --project . pytest
+      - name: Frontend checks
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run format:check
+          bun run lint
+          bun run typecheck
+          bun run test
+          bun run build

@@ -1,0 +1,1 @@
+Single local React UI and FastAPI service. Backend separates API, core, persistence, workers, and integration adapters. SQLite persists local state; CapCut desktop control uses a serialized worker.

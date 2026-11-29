@@ -1,0 +1,1 @@
+Target: OBS stop event discovers recording path; user selects template; cloned CapCut project replaces media; timeline updates; CapCut exports; output is verified. Only scaffold exists currently.

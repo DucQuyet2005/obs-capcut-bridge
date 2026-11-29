@@ -1,0 +1,1 @@
+Local-first Windows app: React/TypeScript, FastAPI, SQLite. Unavailable integrations report explicit state. Keep secrets and runtime artifacts out of Git. GUI/video dependencies remain optional.

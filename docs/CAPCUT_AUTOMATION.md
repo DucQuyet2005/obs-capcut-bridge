@@ -1,0 +1,1 @@
+Automation is not implemented. Future adapter handles installation/template discovery, safe project cloning/media replacement and export. Validate supported versions first. pyCapCut is pinned to 0.0.4 because upstream labels 0.1.0 as preview with breaking API changes; automated CapCut export is documented as unsupported. Desktop export still needs real CapCut validation.

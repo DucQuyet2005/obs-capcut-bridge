@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  color: #e5e9e8;
+  background: #101517;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --canvas: #101517;
+  --rail: #151d20;
+  --panel: #1b2528;
+  --line: #303d40;
+  --muted: #9ca9a9;
+  --accent: #70d2c4;
+  --warning: #f2ad73;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+aside {
+  padding: 22px 15px;
+  border-right: 1px solid var(--line);
+  background: var(--rail);
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  color: #eef4f2;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.brand span {
+  color: var(--accent);
+}
+aside small {
+  margin: 7px 0 28px;
+  color: var(--muted);
+  font-size: 12px;
+}
+nav {
+  display: grid;
+  gap: 4px;
+}
+nav a {
+  padding: 9px 11px;
+  color: #b5c0bf;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 14px;
+}
+nav a:hover {
+  color: #f2f6f5;
+  background: #202c2f;
+}
+nav a.active {
+  color: var(--accent);
+  background: #20312f;
+  box-shadow: inset 2px 0 var(--accent);
+}
+aside footer {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+header {
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #aeb9b8;
+  font-size: 13px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status.error {
+  color: var(--warning);
+}
+main {
+  padding: 30px 24px;
+  max-width: 920px;
+}
+main h1 {
+  margin: 0 0 10px;
+  color: #eef2f1;
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+main p {
+  max-width: 62ch;
+  color: var(--muted);
+  line-height: 1.6;
+}
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  aside {
+    padding: 13px 12px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  aside small,
+  aside footer {
+    display: none;
+  }
+  nav {
+    display: flex;
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  nav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  header {
+    min-height: 48px;
+    padding: 0 14px;
+  }
+  main {
+    padding: 22px 14px;
+  }
+}

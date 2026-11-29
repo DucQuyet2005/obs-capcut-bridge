@@ -1,0 +1,91 @@
+import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
+import { App } from "./app";
+const root = createRootRoute({
+  component: () => (
+    <App>
+      <Outlet />
+    </App>
+  ),
+});
+const home = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  component: () => (
+    <main>
+      <h1>Dashboard</h1>
+      <p>
+        A local handoff from OBS recordings to CapCut Desktop. Choose a template and continue
+        editing there.
+      </p>
+    </main>
+  ),
+});
+const recordings = createRoute({
+  getParentRoute: () => root,
+  path: "/recordings",
+  component: () => (
+    <main>
+      <h1>Recordings</h1>
+      <p>Recording discovery is not configured.</p>
+    </main>
+  ),
+});
+const templates = createRoute({
+  getParentRoute: () => root,
+  path: "/templates",
+  component: () => (
+    <main>
+      <h1>Templates</h1>
+      <p>CapCut template discovery is not configured.</p>
+    </main>
+  ),
+});
+const editing = createRoute({
+  getParentRoute: () => root,
+  path: "/editing",
+  component: () => (
+    <main>
+      <h1>Edit Video</h1>
+      <p>Select a recording and template to prepare an editing job.</p>
+    </main>
+  ),
+});
+const jobs = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs",
+  component: () => (
+    <main>
+      <h1>Editing jobs</h1>
+      <p>No editing jobs yet.</p>
+    </main>
+  ),
+});
+const exportsRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/exports",
+  component: () => (
+    <main>
+      <h1>Exports</h1>
+      <p>Verified exports appear here.</p>
+    </main>
+  ),
+});
+const settings = createRoute({
+  getParentRoute: () => root,
+  path: "/settings",
+  component: () => (
+    <main>
+      <h1>Settings</h1>
+      <p>Configure local OBS and storage settings.</p>
+    </main>
+  ),
+});
+export const routeTree = root.addChildren([
+  home,
+  recordings,
+  templates,
+  editing,
+  jobs,
+  exportsRoute,
+  settings,
+]);

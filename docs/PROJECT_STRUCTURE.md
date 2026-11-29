@@ -1,0 +1,1 @@
+frontend/: React/Vite. backend/app/api: REST. backend/app/integrations: OBS and CapCut adapter boundaries. backend/app/core: config/logging. scripts/: Windows commands. storage/: ignored runtime data.
