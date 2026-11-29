@@ -1,14 +1,24 @@
 import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
 import { App } from "./app";
-const root = createRootRoute({
+import { DockPage } from "./features/dock/DockPage";
+import { RecordingsPanel } from "./features/recordings/RecordingsPanel";
+const root = createRootRoute({ component: Outlet });
+const admin = createRoute({
+  getParentRoute: () => root,
+  id: "admin",
   component: () => (
     <App>
       <Outlet />
     </App>
   ),
 });
-const home = createRoute({
+const dock = createRoute({
   getParentRoute: () => root,
+  path: "/dock",
+  component: DockPage,
+});
+const home = createRoute({
+  getParentRoute: () => admin,
   path: "/",
   component: () => (
     <main>
@@ -21,17 +31,17 @@ const home = createRoute({
   ),
 });
 const recordings = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/recordings",
   component: () => (
     <main>
       <h1>Recordings</h1>
-      <p>Recording discovery is not configured.</p>
+      <RecordingsPanel />
     </main>
   ),
 });
 const templates = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/templates",
   component: () => (
     <main>
@@ -41,7 +51,7 @@ const templates = createRoute({
   ),
 });
 const editing = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/editing",
   component: () => (
     <main>
@@ -51,7 +61,7 @@ const editing = createRoute({
   ),
 });
 const jobs = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/jobs",
   component: () => (
     <main>
@@ -61,7 +71,7 @@ const jobs = createRoute({
   ),
 });
 const exportsRoute = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/exports",
   component: () => (
     <main>
@@ -71,7 +81,7 @@ const exportsRoute = createRoute({
   ),
 });
 const settings = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => admin,
   path: "/settings",
   component: () => (
     <main>
@@ -81,11 +91,6 @@ const settings = createRoute({
   ),
 });
 export const routeTree = root.addChildren([
-  home,
-  recordings,
-  templates,
-  editing,
-  jobs,
-  exportsRoute,
-  settings,
+  dock,
+  admin.addChildren([home, recordings, templates, editing, jobs, exportsRoute, settings]),
 ]);

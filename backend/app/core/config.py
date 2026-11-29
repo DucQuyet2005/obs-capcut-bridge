@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     obs_host: str = "127.0.0.1"
     obs_port: int = 4455
     obs_password: str | None = None
+    obs_enabled: bool = True
+    recording_dirs: list[str] = []
+    ffprobe_path: str | None = None
+    obs_reconnect_max_seconds: int = 30
+    video_extensions: list[str] = [".mkv", ".mp4", ".mov", ".flv", ".ts"]
     cors_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
 
 

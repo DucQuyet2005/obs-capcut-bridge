@@ -12,13 +12,24 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging
+from app.integrations.obs.websocket_gateway import ObsWebSocketGateway
+from app.services.obs_intake import register_obs_recording
+
+obs_gateway = ObsWebSocketGateway(settings, register_obs_recording)
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     configure_logging()
     command.upgrade(Config("alembic.ini"), "head")
-    yield
+    application.state.obs_gateway = obs_gateway
+    if settings.obs_enabled:
+        obs_gateway.start()
+    try:
+        yield
+    finally:
+        if settings.obs_enabled:
+            obs_gateway.stop()
 
 
 app = FastAPI(title="OBS CapCut Bridge", version="0.1.0", lifespan=lifespan)

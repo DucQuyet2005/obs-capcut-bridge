@@ -1,1 +1,74 @@
-1. Scaffold and status APIs. 2. SQLite/migrations and serialized jobs. 3. OBS connection/recording discovery. 4. CapCut compatibility spike. 5. Verified export and packaging. 6. Optional TikTok Studio.
+# Roadmap
+
+Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi khi trạng thái task đổi. Ký hiệu: ✅ xong và đã kiểm chứng · 🟡 xong một phần/chưa kiểm chứng thật · ⬜ chưa làm · 🚧 đang làm.
+
+## Tổng quan phase
+| Phase | Tên | Mục tiêu | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|
+| 0 | Scaffold | Khung FastAPI/React/SQLite, máy trạng thái job, worker khóa UI, CI | — | ✅ |
+| 1 | Nhận video từ OBS + Dock | Stop Recording → ghi nhận video; dock trong OBS; chọn video khác | 0 | 🟡 code xong, còn kiểm chứng live OBS ([plan](plans/phase-01-recording-intake-obs-dock.md)) |
+| 2 | Template Library (read-only) | Phát hiện/import project CapCut, phân tích, mapping, preview | 1 (dock/UI), 0 | ⬜ |
+| 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2 | ⬜ |
+| 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | ⬜ |
+| 5 | Job UX & Library | Lịch sử, video đã xuất, mở video/thư mục/project, tiến trình hoàn chỉnh | 3–4 | ⬜ |
+| 6 | Đóng gói & triển khai | PyInstaller, tự khởi động, cài dock, doctor | 1–5 | ⬜ |
+| 7 | TikTok Studio (tùy chọn) | Đăng bài, hẹn giờ | 4–5 | ⬜ |
+
+Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video) và rủi ro thấp, kiểm chứng được ngay; Phase 2 phải có trước Phase 3 vì clone cần bản phân tích/mapping; Phase 3 chạy trên file nên tất định và có giá trị sử dụng (draft sẵn sàng) trước khi chấp nhận rủi ro UI automation ở Phase 4. Phase 5 gom UX job sau khi pipeline ổn định, tránh viết lại.
+
+## Phase 1 — Nhận video từ OBS + Dock
+**Trạng thái (2026-11-29): 🟡 T1–T9 ✅ đã kiểm chứng tự động + live một phần; T10 một phần; còn 1 việc của người dùng (kiểm chứng live Stop Recording).**
+Đã kiểm chứng: backend 29 test + ruff xanh; frontend format/lint/typecheck/14 test/build xanh; chạy backend thật: `/obs/status` với OBS 31 thật (WebSocket tắt) → `disabled_or_unreachable`, không rò password; quét thư mục quay thật của profile Advanced → 4 file `.mkv` (probe khớp ffprobe: 651,95 s, 1280×720, 60 fps), quét lại idempotent, `jobs` rỗng; `/dock` phục vụ đúng và chụp ảnh ở 400 px.
+**Chưa kiểm chứng**: sự kiện Stop Recording thật qua WebSocket (OBS đang tắt WebSocket Server); `POST /system/pick-video` (hộp thoại tkinter) chưa bấm thử; Playwright `e2e/dock.spec.ts` viết nhưng chưa chạy.
+**Việc còn lại của người dùng**: OBS → Tools → WebSocket Server Settings → Enable + password → `.env` `OCCB_OBS_PASSWORD`; khởi động lại backend (cổng 8765 đang có tiến trình đời scaffold cần `scripts/stop.ps1`/`start.ps1`); thêm Custom Browser Dock; quay thử 5–10 s và xác nhận video hiện trong dock ≤ 5 s.
+- **Mục tiêu**: Stop Recording chỉ ghi nhận video; hiển thị trong dock OBS; chọn video khác.
+- **Phạm vi**: OBS gateway, RecordingService, probe, API recordings, route `/dock`, thiết lập `.env`. Không gồm template/edit/job.
+- **Task** (chi tiết + file ở plan): T1 config+migration+model · T2 media probe · T3 RecordingService (register/scan/list) · T4 API recordings + pick-video · T5 OBS gateway+supervisor · T6 `/obs/status` thật + lifespan · T7 frontend dock · T8 trang Recordings · T9 bất biến "stop không tạo job" · T10 đồng bộ tài liệu + kiểm chứng live.
+- **Điều kiện hoàn thành**: backend lint+test xanh; frontend format/lint/typecheck/test/build xanh; sự kiện Stop từ fake gateway tạo đúng 1 `recordings` và 0 `jobs`; quét thư mục + probe chạy trên file `.mkv` thật; dock hiển thị đúng 4 trạng thái OBS; ghi rõ phần kiểm chứng live OBS (cần người dùng bật WebSocket).
+- **Đầu ra**: dock dùng được; API `/recordings`, `/obs/status`.
+
+## Phase 2 — Template Library
+- **Mục tiêu**: biến project CapCut thành template tái sử dụng được, có phân tích và mapping tự động.
+- **Task**: phát hiện drafts root (`root_meta_info.json`) · reader draft read-only + schema phân tích · gán vai trò (video chính/tiêu đề `Day N`/nhạc/speed) với confidence · bảng `templates`/`template_versions` + snapshot + hash · API + UI thư viện (preview `draft_cover.jpg`, trạng thái tương thích) · mapping rules lưu một lần · "Clone latest" mặc định · test bằng fixture đã ẩn danh từ draft thật.
+- **Điều kiện hoàn thành**: import thành công project thật (74 project mẫu đều `ready`); phân tích đúng vai trò; không ghi gì vào draft gốc (test hash); UI chọn template trong dock.
+- **Phụ thuộc kỹ thuật**: Phase 1 (UI dock, DB), tài liệu [TEMPLATE_MANAGEMENT](TEMPLATE_MANAGEMENT.md).
+
+## Phase 3 — Draft Clone + Start Editing
+- **Mục tiêu**: Start Editing tạo draft CapCut mới đúng thời lượng, mở được trong CapCut.
+- **Task**: **spike** (CapCut nhận draft tiêm vào `root_meta_info.json`? ghi đè? `pycapcut` 119.0.0?) · draft cloner + metadata rewrite · media replacement · timeline retime (công thức ÷ speed, nhạc trim/loop, text token, intro/outro) · bảng `jobs` mở rộng + `job_events` · `JobService`/runner + endpoint Start Editing (chỉ nơi tạo job) · Cancel/Retry · UI dock: nút Start Editing, tiến trình · `WAITING_FOR_USER` "project ready" + nút mở project.
+- **Điều kiện hoàn thành**: draft clone xuất hiện trong Home CapCut và mở/xuất được thủ công; thời lượng đúng công thức; template gốc/video gốc không đổi (hash).
+
+## Phase 4 — UI Automation + Export
+- **Task**: spike UIA vs phím tắt/nhận diện ảnh trên CapCut 4.6 · khởi chạy/mở project · export theo cấu hình · phát hiện file output · `VERIFYING_OUTPUT` (ffprobe) · timeout/lỗi có mã · fallback sang bàn giao thủ công · khóa worker xuyên job.
+- **Điều kiện hoàn thành**: một job end-to-end ra MP4 đã verify trên CapCut thật; lỗi UI → `WAITING_FOR_USER`, không treo.
+
+## Phase 5 — Job UX & Library
+Lịch sử job, danh sách video đã xuất, mở video/thư mục/project, Retry, thông báo; hoàn thiện trang quản trị.
+
+## Phase 6 — Đóng gói & triển khai
+PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Browser Dock, `doctor` mở rộng, hướng dẫn nâng cấp CapCut/OBS.
+
+## Phase 7 — TikTok Studio (tùy chọn)
+Đăng video, hẹn giờ; chỉ làm khi 1–5 ổn định; cần nghiên cứu cơ chế đăng bài riêng (không giả định API khả dụng).
+
+## Việc tồn đọng / nợ kỹ thuật đã ghi nhận
+| Mục | Ghi chú | Xử lý ở |
+|---|---|---|
+| `doctor.ps1` báo "CapCut: not detected" dù đã cài (E:\Downloads\Aplication\CapCut\4.6.0.1754) | chỉ dò vài đường dẫn cố định | Phase 2 (dò theo tiến trình/registry/config) |
+| Đường dẫn recording lưu dạng `normcase` (chữ thường trên Windows) | chạy được trên Windows; hiển thị dùng `file_name` | xem lại khi cần mở file ở Phase 5 |
+| Pill trạng thái OBS trong dock bị cắt chữ ở 400 px | thông điệp đầy đủ nằm ở dòng gợi ý bên dưới | polish Phase 5 |
+| Cổng 8765 có tiến trình đời scaffold | cần restart để chạy code mới | người dùng |
+| Sandbox Codex không ghi được `.pytest_tmp` (ACL); `%TEMP%\pytest-of-*` bị từ chối | pytest dùng `--basetemp=.pytest_tmp` ở máy chính; không ảnh hưởng CI | theo dõi |
+
+## Rủi ro mở (theo dõi)
+| Rủi ro | Phase | Giảm thiểu |
+|---|---|---|
+| CapCut ghi đè `root_meta_info.json`/không nhận project tiêm vào | 3 | Spike đầu phase; tiêm khi CapCut đóng; fallback tạo draft rồi hướng dẫn mở |
+| UI CapCut đổi giữa các phiên bản | 4 | Gắn phiên bản đã kiểm chứng; fallback thủ công |
+| Template cloud không có draft | 2 | `needs_materialization`, không giả định đọc được |
+| OBS Browser Dock chặn/hạn chế tính năng | 1 | Cùng origin, polling thuần HTTP; xác nhận live |
+| `obsws-python` log password ở INFO | 1 | Tắt log mức INFO của thư viện (bắt buộc, có test) |
+
+## Nhật ký tiến độ
+- 2026-11-29: chuẩn hóa tài liệu; lập roadmap; bắt đầu Phase 1.
+- 2026-11-29: Phase 1 code hoàn thành (3 lát giao Codex: backend dữ liệu, OBS gateway, frontend dock). Sửa sau nghiệm thu: (1) `auth_failed` không còn nhầm với timeout, (2) quét thư mục theo chế độ output OBS (Advanced dùng `RecFilePath`), (3) pytest basetemp trong repo. Phase 2 là phase kế tiếp; chưa bắt đầu.

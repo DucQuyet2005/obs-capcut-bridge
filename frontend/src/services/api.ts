@@ -1,7 +1,76 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8765/api/v1";
-export type Health = { status: string; service: string };
-export async function getHealth(): Promise<Health> {
-  const response = await fetch(API_BASE + "/health");
-  if (!response.ok) throw new Error("Backend returned " + response.status);
-  return response.json() as Promise<Health>;
+import type {
+  Health,
+  ObsStatus,
+  PickVideoResult,
+  RecordingList,
+  RecordingSummary,
+  RecordingScanResult,
+  SystemStatus,
+} from "../types/api";
+
+export type ApiError = Error & { code?: string; detail?: string };
+
+export function resolveApiBaseUrl(configuredUrl: string | undefined, pagePort: string): string {
+  if (configuredUrl) return configuredUrl.replace(/\/$/, "");
+  return pagePort === "5173" ? "http://127.0.0.1:8765/api/v1" : "/api/v1";
+}
+
+const API_BASE = resolveApiBaseUrl(
+  import.meta.env.VITE_API_URL,
+  typeof window === "undefined" ? "" : window.location.port,
+);
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(API_BASE + path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (!response.ok) {
+    let payload: { code?: string; detail?: string } = {};
+    try {
+      payload = (await response.json()) as typeof payload;
+    } catch {
+      // Keep the HTTP status useful when a server returns a non-JSON error.
+    }
+    const error = new Error(payload.detail ?? `Request failed (${response.status})`) as ApiError;
+    error.code = payload.code;
+    error.detail = payload.detail;
+    throw error;
+  }
+  return (await response.json()) as T;
+}
+
+export function getHealth(): Promise<Health> {
+  return request("/health");
+}
+
+export function getObsStatus(): Promise<ObsStatus> {
+  return request("/obs/status");
+}
+
+export function reconnectObs(): Promise<ObsStatus> {
+  return request("/obs/reconnect", { method: "POST" });
+}
+
+export function getRecordings(limit = 50): Promise<RecordingList> {
+  return request(`/recordings?limit=${limit}`);
+}
+
+export function addRecording(path: string): Promise<RecordingSummary> {
+  return request("/recordings", { method: "POST", body: JSON.stringify({ path }) });
+}
+
+export function scanRecordings(directories?: string[]): Promise<RecordingScanResult> {
+  return request("/recordings/scan", {
+    method: "POST",
+    body: JSON.stringify({ directories: directories ?? null }),
+  });
+}
+
+export function pickVideo(): Promise<PickVideoResult> {
+  return request("/system/pick-video", { method: "POST" });
+}
+
+export function getSystemStatus(): Promise<SystemStatus> {
+  return request("/system/status");
 }

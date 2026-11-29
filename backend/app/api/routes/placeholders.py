@@ -11,15 +11,6 @@ from app.models import JobRecord
 router = APIRouter()
 
 
-@router.get("/recordings")
-def recordings() -> dict[str, object]:
-    return {
-        "status": "not_implemented",
-        "items": [],
-        "message": "Recording discovery requires OBS integration.",
-    }
-
-
 @router.get("/templates")
 def templates() -> dict[str, object]:
     return {
