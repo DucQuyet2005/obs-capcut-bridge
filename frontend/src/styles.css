@@ -119,7 +119,8 @@ a:focus-visible {
   outline-offset: 2px;
 }
 button,
-input {
+input,
+select {
   font: inherit;
 }
 button {
@@ -371,6 +372,189 @@ button:disabled {
 .template-section small {
   font-size: 11px;
 }
+.template-picker {
+  display: grid;
+  width: 100%;
+  gap: 9px;
+}
+.template-picker label,
+.template-mapping label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.template-picker select,
+.template-mapping input:not([type="checkbox"]),
+.template-mapping select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #edf3f1;
+  background: #11191b;
+}
+.template-picker .dock-template-card {
+  display: flex;
+  min-width: 0;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #192224;
+}
+.template-picker .template-library-copy {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.templates-page {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+.template-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.template-card h2 {
+  margin: 0 0 12px;
+  color: #edf3f1;
+  font-size: 17px;
+}
+.template-card h3 {
+  margin: 20px 0 10px;
+  color: #edf3f1;
+  font-size: 14px;
+}
+.template-heading-row,
+.template-library-item {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+}
+.template-heading-row {
+  justify-content: space-between;
+  align-items: center;
+}
+.template-heading-row h2 {
+  margin-bottom: 0;
+}
+.template-library-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.template-library-item {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #172022;
+}
+.template-cover {
+  width: 88px;
+  height: 56px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #101719;
+}
+.template-library-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  overflow-wrap: anywhere;
+}
+.template-library-copy .recording-meta,
+.template-library-copy .inline-warning {
+  flex-basis: 100%;
+  margin: 0;
+}
+.template-name-button {
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  color: #edf3f1;
+  background: transparent;
+  font-weight: 650;
+  text-align: left;
+}
+.template-status-needs_mapping,
+.template-status-needs_materialization,
+.template-status-missing_source {
+  color: var(--warning);
+}
+.template-status-incompatible {
+  color: #ff9e91;
+}
+.template-status-details {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+.template-status-details dt {
+  color: var(--muted);
+}
+.template-status-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.template-mapping {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.template-mapping .check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.template-mapping .check-label input {
+  accent-color: var(--accent);
+}
+.template-mapping .inline-error,
+.template-mapping button {
+  grid-column: 1 / -1;
+}
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.table-scroll th,
+.table-scroll td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.table-scroll th {
+  color: var(--muted);
+}
+.latest-import {
+  margin-top: 14px;
+}
 .dock-main > .recordings-content > section:first-child {
   border-color: #3b4d49;
   background: linear-gradient(145deg, #1d2a29, #1b2528 68%);
@@ -403,6 +587,16 @@ button:disabled {
   }
   main {
     padding: 22px 14px;
+  }
+  .template-library-item {
+    flex-wrap: wrap;
+  }
+  .template-library-item > .action-row,
+  .template-library-item > button {
+    margin-left: auto;
+  }
+  .template-mapping {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 360px) {

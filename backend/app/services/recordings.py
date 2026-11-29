@@ -4,7 +4,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings
@@ -33,7 +33,9 @@ class RecordingService:
         return Path(path).expanduser().resolve(strict=False)
 
     def _normalized_path(self, path: str | Path) -> str:
-        return os.path.normcase(str(self._normalize(path))).replace("\\", "/")
+        # resolve() yields the on-disk spelling for existing files; keep it for display and compare
+        # case-insensitively in queries (Windows paths).
+        return str(self._normalize(path)).replace("\\", "/")
 
     def _validate(self, path: str | Path) -> tuple[Path, os.stat_result]:
         normalized = self._normalize(path)
@@ -50,7 +52,11 @@ class RecordingService:
             raise ValueError("Unsupported recording source")
         normalized, file_stat = self._validate(path)
         normalized_path = self._normalized_path(normalized)
-        record = self.session.scalar(select(RecordingRecord).where(RecordingRecord.path == normalized_path))
+        record = self.session.scalar(
+            select(RecordingRecord).where(func.lower(RecordingRecord.path) == normalized_path.lower())
+        )
+        if record is not None:
+            record.path = normalized_path
         metadata = probe_video(normalized, self.config)
         now = datetime.now(UTC)
         if record is None:
@@ -149,7 +155,7 @@ class RecordingService:
                         continue
                     prior = self.session.scalar(
                         select(RecordingRecord.id).where(
-                            RecordingRecord.path == self._normalized_path(child)
+                            func.lower(RecordingRecord.path) == self._normalized_path(child).lower()
                         )
                     )
                     self.register(child, "folder_scan")

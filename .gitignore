@@ -28,3 +28,7 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/blob-report/
 frontend/coverage/
+storage/templates/*
+!storage/templates/.gitkeep
+.pytest_tmp*/
+backend/.pytest_tmp*/

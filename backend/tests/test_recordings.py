@@ -44,7 +44,7 @@ def test_register_is_idempotent_and_obs_event_upgrades_source(
     session.flush()
 
     assert first.id == again.id == upgraded.id
-    assert upgraded.path == os.path.normcase(str(video.resolve())).replace("\\", "/")
+    assert upgraded.path == str(video.resolve()).replace("\\", "/")
     assert upgraded.source == "obs_event"
     assert session.query(RecordingRecord).count() == 1
 
@@ -78,9 +78,9 @@ def test_scan_skips_recent_bad_extensions_and_more_than_one_level(
 
     assert outcome["added"] == 2
     assert outcome["skipped"] >= 2
-    assert os.path.normcase(str(old.resolve())).replace("\\", "/") in paths
-    assert os.path.normcase(str(nested_video.resolve())).replace("\\", "/") in paths
-    assert os.path.normcase(str(too_deep.resolve())).replace("\\", "/") not in paths
+    assert str(old.resolve()).replace("\\", "/") in paths
+    assert (str(nested_video.resolve())).replace("\\", "/") in paths
+    assert (str(too_deep.resolve())).replace("\\", "/") not in paths
 
 
 def test_listing_marks_deleted_files_missing(

@@ -1,7 +1,21 @@
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getObsStatus, reconnectObs } from "../../services/api";
-import type { ObsStatus } from "../../types/api";
+import {
+  getLatestTemplate,
+  getObsStatus,
+  getTemplates,
+  reconnectObs,
+  templateCoverUrl,
+} from "../../services/api";
+import type { ObsStatus, TemplateSummary } from "../../types/api";
 import { RecordingsPanel } from "../recordings/RecordingsPanel";
+import {
+  resolveSelectedTemplateId,
+  readSelectedTemplateId,
+  selectableTemplates,
+  storeSelectedTemplateId,
+} from "./templateSelection";
+import { templateStatusClass, templateStatusLabels } from "../templates/status";
 
 const stateLabels: Record<ObsStatus["state"], string> = {
   dependency_missing: "Dependency missing",
@@ -55,6 +69,102 @@ export function StartEditingButton() {
   );
 }
 
+export function TemplatePicker({
+  templates,
+  loading = false,
+  failed = false,
+}: {
+  templates: TemplateSummary[];
+  loading?: boolean;
+  failed?: boolean;
+}) {
+  const [storedId, setStoredId] = useState<string | null>(() => readSelectedTemplateId());
+  const selectedId = resolveSelectedTemplateId(templates, storedId);
+  const available = useMemo(() => selectableTemplates(templates), [templates]);
+  const selected = available.find((template) => template.id === selectedId) ?? null;
+  const latestQuery = useQuery({
+    queryKey: ["templates", "latest"],
+    queryFn: getLatestTemplate,
+    enabled: Boolean(selected?.follow_latest),
+    refetchInterval: selected?.follow_latest ? 5000 : false,
+    retry: false,
+  });
+  useEffect(() => {
+    if (selectedId && selectedId !== storedId) {
+      storeSelectedTemplateId(selectedId);
+      setStoredId(selectedId);
+    }
+  }, [selectedId, storedId]);
+  function choose(id: string) {
+    storeSelectedTemplateId(id);
+    setStoredId(id);
+  }
+  return (
+    <div className="template-picker">
+      {loading && <p className="muted">Loading templates…</p>}
+      {failed && (
+        <p className="inline-error" role="alert">
+          Template library unavailable.
+        </p>
+      )}
+      {!loading && !failed && available.length === 0 && (
+        <p className="muted">No templates available. Import a CapCut project in Templates.</p>
+      )}
+      {available.length > 0 && (
+        <>
+          <label htmlFor="dock-template-select">Choose template</label>
+          <select
+            id="dock-template-select"
+            value={selectedId ?? ""}
+            onChange={(event) => choose(event.target.value)}
+          >
+            {available.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.follow_latest ? "Latest project" : template.name}
+              </option>
+            ))}
+          </select>
+          {selected && (
+            <div className="dock-template-card">
+              {selected.cover_url && (
+                <img
+                  className="template-cover"
+                  src={templateCoverUrl(selected.cover_url) ?? undefined}
+                  alt={`Cover for ${selected.follow_latest ? "Latest project" : selected.name}`}
+                />
+              )}
+              <div className="template-library-copy">
+                <strong>{selected.follow_latest ? "Latest project" : selected.name}</strong>
+                <span className={templateStatusClass(selected.status)}>
+                  {templateStatusLabels[selected.status]}
+                </span>
+                {selected.follow_latest && (
+                  <p className="recording-meta">
+                    Currently resolves to:{" "}
+                    {latestQuery.data?.source_path?.split(/[\\/]/).pop() ??
+                      (latestQuery.isLoading
+                        ? "Checking latest project…"
+                        : latestQuery.isError
+                          ? "Unavailable"
+                          : selected.name)}
+                  </p>
+                )}
+                {selected.warnings.slice(0, 2).map((warning, index) => (
+                  <p className="inline-warning" key={`${warning.code}-${index}`}>
+                    {warning.code}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      <StartEditingButton />
+      <small>Available after Phase 3</small>
+    </div>
+  );
+}
+
 export function DockPage() {
   const queryClient = useQueryClient();
   const obsQuery = useQuery({
@@ -65,6 +175,11 @@ export function DockPage() {
   const reconnect = useMutation({
     mutationFn: reconnectObs,
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["obs-status"] }),
+  });
+  const templatesQuery = useQuery({
+    queryKey: ["templates"],
+    queryFn: getTemplates,
+    refetchInterval: 5000,
   });
 
   return (
@@ -106,9 +221,11 @@ export function DockPage() {
 
       <section className="template-section" aria-labelledby="template-heading">
         <h2 id="template-heading">Template</h2>
-        <p>Templates arrive in Phase 2.</p>
-        <StartEditingButton />
-        <small>Available after Phase 3</small>
+        <TemplatePicker
+          templates={templatesQuery.data?.items ?? []}
+          loading={templatesQuery.isPending}
+          failed={templatesQuery.isError}
+        />
       </section>
     </main>
   );

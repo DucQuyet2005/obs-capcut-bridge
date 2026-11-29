@@ -7,7 +7,7 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 |---|---|---|---|---|
 | 0 | Scaffold | Khung FastAPI/React/SQLite, máy trạng thái job, worker khóa UI, CI | — | ✅ |
 | 1 | Nhận video từ OBS + Dock | Stop Recording → ghi nhận video; dock trong OBS; chọn video khác | 0 | 🟡 code xong, còn kiểm chứng live OBS ([plan](plans/phase-01-recording-intake-obs-dock.md)) |
-| 2 | Template Library (read-only) | Phát hiện/import project CapCut, phân tích, mapping, preview | 1 (dock/UI), 0 | ⬜ |
+| 2 | Template Library (read-only) | Phát hiện/import project CapCut, phân tích, mapping, preview | 1 (dock/UI), 0 | ✅ [plan](plans/phase-02-template-library.md) |
 | 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2 | ⬜ |
 | 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | ⬜ |
 | 5 | Job UX & Library | Lịch sử, video đã xuất, mở video/thư mục/project, tiến trình hoàn chỉnh | 3–4 | ⬜ |
@@ -28,6 +28,7 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Đầu ra**: dock dùng được; API `/recordings`, `/obs/status`.
 
 ## Phase 2 — Template Library
+**Trạng thái (2026-11-29): ✅ hoàn thành — chi tiết tại [plans/phase-02-template-library.md](plans/phase-02-template-library.md).** Kiểm chứng: backend 54 test + frontend 20 test xanh; live trên 74 project CapCut thật → 74 `ready` (+1 rỗng `incompatible`), băm thư mục nguồn không đổi; dock/Templates chụp bằng Chrome thật. Còn mở: Playwright e2e chưa chạy; luồng materialize `library_template`/`shared_link` và `preset` rời chưa làm (không chặn Phase 3). Phase 1 vẫn chờ kiểm chứng live Stop Recording.
 - **Mục tiêu**: biến project CapCut thành template tái sử dụng được, có phân tích và mapping tự động.
 - **Task**: phát hiện drafts root (`root_meta_info.json`) · reader draft read-only + schema phân tích · gán vai trò (video chính/tiêu đề `Day N`/nhạc/speed) với confidence · bảng `templates`/`template_versions` + snapshot + hash · API + UI thư viện (preview `draft_cover.jpg`, trạng thái tương thích) · mapping rules lưu một lần · "Clone latest" mặc định · test bằng fixture đã ẩn danh từ draft thật.
 - **Điều kiện hoàn thành**: import thành công project thật (74 project mẫu đều `ready`); phân tích đúng vai trò; không ghi gì vào draft gốc (test hash); UI chọn template trong dock.
@@ -54,8 +55,7 @@ PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Brows
 ## Việc tồn đọng / nợ kỹ thuật đã ghi nhận
 | Mục | Ghi chú | Xử lý ở |
 |---|---|---|
-| `doctor.ps1` báo "CapCut: not detected" dù đã cài (E:\Downloads\Aplication\CapCut\4.6.0.1754) | chỉ dò vài đường dẫn cố định | Phase 2 (dò theo tiến trình/registry/config) |
-| Đường dẫn recording lưu dạng `normcase` (chữ thường trên Windows) | chạy được trên Windows; hiển thị dùng `file_name` | xem lại khi cần mở file ở Phase 5 |
+| CapCut cài ở đường dẫn tùy chỉnh, registry trỏ đường dẫn cũ | backend dò config → registry → tiến trình đang chạy → đường dẫn thường gặp; khi CapCut đóng và registry lỗi thời cần đặt `OCCB_CAPCUT_EXE` (doctor.ps1 vẫn chỉ dò đường dẫn cố định) | người dùng; cải thiện Phase 4 |
 | Pill trạng thái OBS trong dock bị cắt chữ ở 400 px | thông điệp đầy đủ nằm ở dòng gợi ý bên dưới | polish Phase 5 |
 | Cổng 8765 có tiến trình đời scaffold | cần restart để chạy code mới | người dùng |
 | Sandbox Codex không ghi được `.pytest_tmp` (ACL); `%TEMP%\pytest-of-*` bị từ chối | pytest dùng `--basetemp=.pytest_tmp` ở máy chính; không ảnh hưởng CI | theo dõi |
@@ -71,4 +71,5 @@ PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Brows
 
 ## Nhật ký tiến độ
 - 2026-11-29: chuẩn hóa tài liệu; lập roadmap; bắt đầu Phase 1.
+- 2026-11-29: Phase 2 hoàn thành (3 lát Codex: discovery+reader, DB+service+API, frontend). Sửa sau nghiệm thu: drafts root lấy từ `draft_root_path` (giả định `root_path` sai); đường dẫn giữ nguyên hoa/thường (bỏ `normcase`, so khớp không phân biệt hoa thường). Phase 3 chưa bắt đầu; việc đầu tiên là spike CapCut.
 - 2026-11-29: Phase 1 code hoàn thành (3 lát giao Codex: backend dữ liệu, OBS gateway, frontend dock). Sửa sau nghiệm thu: (1) `auth_failed` không còn nhầm với timeout, (2) quét thư mục theo chế độ output OBS (Advanced dùng `RecFilePath`), (3) pytest basetemp trong repo. Phase 2 là phase kế tiếp; chưa bắt đầu.

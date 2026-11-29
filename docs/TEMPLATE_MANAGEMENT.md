@@ -13,7 +13,7 @@ Nguyên tắc: template đến từ CapCut; tool chỉ **đọc, nhân bản, c�
 Khuyến nghị thực tế (theo dữ liệu 74 project của người dùng): dùng "**project gần nhất**" làm template mặc định (`Clone latest`), cho phép ghim một project bất kỳ làm template cố định.
 
 ## 2. Import (Phase 2)
-- **Tự phát hiện**: đọc `%LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft\root_meta_info.json` → `root_path` (thư mục drafts thật, vd. `…\Capcut Export\CapCut Drafts`) và `all_draft_store`; xác nhận bằng quét thư mục có `draft_content.json`. Bỏ qua `.recycle_bin`, project rỗng (`tm_duration = 0`).
+- **Tự phát hiện**: đọc `%LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft\root_meta_info.json` . **Lưu ý (đã kiểm chứng):** `root_path` ở đó chỉ là thư mục catalog nội bộ; thư mục drafts thật do người dùng chọn ("Save to") nằm ở `draft_root_path` của từng mục trong `all_draft_store` (máy dev: `…\Videos\Capcut Export\CapCut Drafts`) — tool lấy giá trị phổ biến nhất còn tồn tại; xác nhận bằng quét thư mục có `draft_content.json`. Bỏ qua `.recycle_bin`, project rỗng (`tm_duration = 0`).
 - **Từ thư mục local**: người dùng chọn thư mục draft; kiểm tra cấu trúc.
 - **Snapshot**: khi import, tool lưu bản sao chỉ-đọc của draft vào `templates/<id>/v<N>/` (hoặc tham chiếu + hash nếu draft gốc luôn tồn tại). Mỗi lần nội dung đổi (hash `draft_content.json`) → phiên bản mới; job ghi `template_version_id` để tái lập.
 - Mọi thao tác đọc là **read-only** trên draft gốc (CapCut có thể đang mở: đọc bản `draft_content.json`, không khóa file).
@@ -59,4 +59,5 @@ Phụ đề: tạo lại theo nội dung mới nằm ngoài draft patch (Phase 4
 - Phiên bản định dạng: lưu `new_version` (hiện `119.0.0`) và `app_version` (4.6.0) vào template; khác phiên bản đã kiểm chứng → cảnh báo/`incompatible` thay vì đoán.
 
 ## 7. Trạng thái triển khai
-Chưa triển khai (Phase 2). Phase 1 chưa chạm vào template. API `/templates` hiện là placeholder `not_implemented`.
+**Phase 2 (2026-11-29): đã triển khai đọc/phân tích/thư viện, read-only.** Có: phát hiện CapCut + drafts root; `draft_reader` (vai trò `main_video`/`title_text`/`background_music`/`original_audio`, confidence, warnings, status); bảng `templates`/`template_versions` với snapshot JSON nhẹ (`storage/templates/`), hash, version mới khi nguồn đổi; mapping rules có validate; template "Latest project" (`follow_latest`); API `/capcut/status`, `/templates*`; UI Templates + chọn template trong dock. Kiểm chứng trên dữ liệu thật: 74/74 project hiện có phân tích `ready` (1 project rỗng `incompatible`), tốc độ 30x và token `Day {day}` nhận đúng, băm toàn bộ thư mục draft nguồn không đổi sau import/refresh/xóa.
+**Chưa có**: clone/patch draft và áp mapping vào timeline (Phase 3); `library_template`/`shared_link` chỉ là loại dữ liệu, chưa có luồng materialize; `preset` rời chưa hỗ trợ; Playwright e2e chưa chạy (đã chụp dock + trang Templates bằng Chrome thật).

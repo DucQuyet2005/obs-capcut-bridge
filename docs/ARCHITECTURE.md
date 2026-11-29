@@ -35,10 +35,10 @@ Modular monolith, local-first, một tiến trình FastAPI + SQLite, phục vụ
 | `integrations/obs` | kết nối WebSocket, sự kiện Stop Recording | ✅ Phase 1 (live Stop chưa kiểm chứng) |
 | `integrations/media` | ffprobe/OpenCV probe | ✅ Phase 1 |
 | `services/recordings.py`, `services/obs_intake.py` | đăng ký/quét/probe video; glue sự kiện OBS → recording (không tạo job) | ✅ Phase 1 |
-| `integrations/capcut` | phát hiện CapCut, đọc/clone/patch draft | Phase 2–3 |
-| `services/templates.py` | thư viện template, phân tích, mapping | Phase 2 |
+| `integrations/capcut` | `discovery`, `draft_reader` (read-only) ✅ Phase 2; clone/patch draft Phase 3 | một phần |
+| `services/templates.py` | thư viện template, snapshot, version, mapping | ✅ Phase 2 |
 | `services/jobs.py`, `workers/` | tạo job từ Start Editing, runner, worker UI | Phase 3–4 |
 | `frontend/src/features/*` | dock (`/dock`) + trang quản trị | ✅ dock + Recordings (Phase 1); còn lại Phase 2+ |
 
 ## Dữ liệu
-SQLite `storage/database/bridge.db`. Bảng: `jobs` (có), `recordings` (P1), `templates`/`template_versions` (P2), `job_events` (P3). Đường dẫn lưu tuyệt đối, chuẩn hóa dấu `/`. Không lưu secret trong DB.
+SQLite `storage/database/bridge.db`. Bảng: `jobs` (có), `recordings` (P1 ✅), `templates`/`template_versions` (P2 ✅), `job_events` (P3). Đường dẫn lưu tuyệt đối, chuẩn hóa dấu `/`. Không lưu secret trong DB.

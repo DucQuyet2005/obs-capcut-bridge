@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -92,3 +92,29 @@ class RecordingScanResponse(BaseModel):
     added: int
     updated: int
     skipped: int
+
+
+class TemplateImportRequest(BaseModel):
+    draft_path: str = ""
+    name: str | None = None
+    follow_latest: bool = False
+
+
+class TemplateMappingRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    main_video: dict[str, Any] | None = None
+    title: dict[str, Any] | None = None
+    background_music: dict[str, Any] | None = None
+    fit_to_template: dict[str, Any] | None = None
+    export: dict[str, Any] | None = None
+
+
+class TemplateListResponse(BaseModel):
+    status: str = "ready"
+    items: list[dict[str, Any]]
+
+
+class TemplateDiscoveryResponse(BaseModel):
+    status: str
+    reason: str | None = None
+    items: list[dict[str, Any]]

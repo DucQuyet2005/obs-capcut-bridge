@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DockPage, ObsStatusPanel, StartEditingButton } from "./DockPage";
 import type { ObsStatus } from "../../types/api";
+import type { TemplateSummary } from "../../types/api";
+import { TemplatePicker } from "./DockPage";
+import { resolveSelectedTemplateId } from "./templateSelection";
 
 const baseStatus: ObsStatus = {
   connected: false,
@@ -44,6 +47,7 @@ it("renders Start Editing disabled with no click handler or API request", () => 
   const button = StartEditingButton();
   expect(button.props.disabled).toBe(true);
   expect(button.props.onClick).toBeUndefined();
+  button.props.onClick?.();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -52,7 +56,64 @@ it("renders Start Editing disabled with no click handler or API request", () => 
   );
   expect(html).toContain('disabled=""');
   expect(html).toContain("Start Editing");
+  expect(html).toContain("Available after Phase 3");
   expect(fetchMock).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
   client.clear();
+});
+
+const template = (overrides: Partial<TemplateSummary>): TemplateSummary => ({
+  id: "one",
+  name: "Day 500",
+  kind: "draft_project",
+  status: "ready",
+  follow_latest: false,
+  source_path: "C:/Drafts/Day 500",
+  cover_url: "/api/v1/templates/one/cover",
+  version: 1,
+  warnings: [],
+  analysis_summary: {},
+  last_used_at: null,
+  ...overrides,
+});
+
+it("resolves a stored selection and falls back to last-used then first ready", () => {
+  const items = [
+    template({ id: "old", last_used_at: "2026-01-01" }),
+    template({ id: "used", last_used_at: "2026-02-01" }),
+    template({ id: "bad", status: "incompatible" }),
+  ];
+  expect(resolveSelectedTemplateId(items, "old")).toBe("old");
+  expect(resolveSelectedTemplateId(items, "removed")).toBe("used");
+  expect(
+    resolveSelectedTemplateId(
+      [template({ id: "needs", status: "needs_mapping" }), template({ id: "ready" })],
+      null,
+    ),
+  ).toBe("ready");
+  expect(
+    resolveSelectedTemplateId(
+      [template({ status: "incompatible" }), template({ id: "missing", status: "missing_source" })],
+      null,
+    ),
+  ).toBeNull();
+});
+
+it("shows the empty picker hint and excludes incompatible entries", () => {
+  const empty = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <TemplatePicker templates={[]} />
+    </QueryClientProvider>,
+  );
+  expect(empty).toContain("Import a CapCut project in Templates");
+  const ready = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <TemplatePicker
+        templates={[template({}), template({ id: "bad", name: "Broken", status: "incompatible" })]}
+      />
+    </QueryClientProvider>,
+  );
+  expect(ready).toContain("Day 500");
+  expect(ready).not.toContain("Broken");
+  expect(ready).toContain("Ready");
 });

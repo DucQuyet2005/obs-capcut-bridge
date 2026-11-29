@@ -11,15 +11,6 @@ from app.models import JobRecord
 router = APIRouter()
 
 
-@router.get("/templates")
-def templates() -> dict[str, object]:
-    return {
-        "status": "not_implemented",
-        "items": [],
-        "message": "CapCut template discovery is not implemented.",
-    }
-
-
 @router.get("/jobs", response_model=JobListResponse)
 def jobs(session: Annotated[Session, Depends(get_database_session)]) -> JobListResponse:
     records = session.scalars(select(JobRecord).order_by(JobRecord.created_at.desc())).all()

@@ -6,6 +6,11 @@ import type {
   RecordingSummary,
   RecordingScanResult,
   SystemStatus,
+  CapCutStatus,
+  TemplateDetail,
+  TemplateDiscovery,
+  TemplateList,
+  TemplateMapping,
 } from "../types/api";
 
 export type ApiError = Error & { code?: string; detail?: string };
@@ -73,4 +78,65 @@ export function pickVideo(): Promise<PickVideoResult> {
 
 export function getSystemStatus(): Promise<SystemStatus> {
   return request("/system/status");
+}
+
+export function getCapCutStatus(): Promise<CapCutStatus> {
+  return request("/capcut/status");
+}
+
+export function getTemplates(): Promise<TemplateList> {
+  return request("/templates");
+}
+
+export function discoverTemplates(): Promise<TemplateDiscovery> {
+  return request("/templates/discover", { method: "POST" });
+}
+
+export function importTemplate(
+  draftPath = "",
+  name?: string,
+  followLatest = false,
+): Promise<TemplateDetail> {
+  return request("/templates/import", {
+    method: "POST",
+    body: JSON.stringify({
+      draft_path: draftPath,
+      name: name ?? null,
+      follow_latest: followLatest,
+    }),
+  });
+}
+
+export function getTemplate(id: string): Promise<TemplateDetail> {
+  return request(`/templates/${encodeURIComponent(id)}`);
+}
+
+export function updateTemplateMapping(
+  id: string,
+  mapping: TemplateMapping,
+): Promise<TemplateDetail> {
+  return request(`/templates/${encodeURIComponent(id)}/mapping`, {
+    method: "PUT",
+    body: JSON.stringify(mapping),
+  });
+}
+
+export function refreshTemplate(id: string): Promise<TemplateDetail> {
+  return request(`/templates/${encodeURIComponent(id)}/refresh`, { method: "POST" });
+}
+
+export function deleteTemplate(id: string): Promise<{ status: string }> {
+  return request(`/templates/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function getLatestTemplate(): Promise<TemplateDetail> {
+  return request("/templates/latest");
+}
+
+export function templateCoverUrl(coverUrl: string | null): string | null {
+  return coverUrl
+    ? coverUrl.startsWith("http")
+      ? coverUrl
+      : API_BASE.replace(/\/api\/v1$/, "") + coverUrl
+    : null;
 }

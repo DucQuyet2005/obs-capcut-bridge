@@ -1,0 +1,18 @@
+{
+  "canvas_config": {"width": 1920, "height": 1080, "ratio": "original"},
+  "duration": 21733333,
+  "fps": 30,
+  "new_version": "119.0.0",
+  "platform": {"app_version": "4.6.0"},
+  "materials": {
+    "videos": [{"id": "video-1", "path": "synthetic-media/sample.mkv", "duration": 651999990, "width": 1280, "height": 720, "category_name": "local"}],
+    "texts": [{"id": "text-1", "content": "{\"text\":\"Day 123\\nSample title\"}"}],
+    "audios": [{"id": "audio-1", "type": "music", "path": "synthetic-media/music.mp3", "duration": 21733333}],
+    "speeds": [{"id": "speed-1", "speed": 30}]
+  },
+  "tracks": [
+    {"id": "track-video", "type": "video", "segments": [{"id": "segment-video", "material_id": "video-1", "target_timerange": {"start": 0, "duration": 21733333}, "source_timerange": {"start": 0, "duration": 651999990}, "speed": 30, "extra_material_refs": ["speed-1"]}]},
+    {"id": "track-text", "type": "text", "segments": [{"id": "segment-text", "material_id": "text-1", "target_timerange": {"start": 0, "duration": 1800000}}]},
+    {"id": "track-audio", "type": "audio", "segments": [{"id": "segment-audio", "material_id": "audio-1", "target_timerange": {"start": 0, "duration": 21733333}}]}
+  ]
+}

@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
 import { App } from "./app";
 import { DockPage } from "./features/dock/DockPage";
 import { RecordingsPanel } from "./features/recordings/RecordingsPanel";
+import { TemplatesPage } from "./features/templates/TemplatesPage";
 const root = createRootRoute({ component: Outlet });
 const admin = createRoute({
   getParentRoute: () => root,
@@ -46,7 +47,7 @@ const templates = createRoute({
   component: () => (
     <main>
       <h1>Templates</h1>
-      <p>CapCut template discovery is not configured.</p>
+      <TemplatesPage />
     </main>
   ),
 });

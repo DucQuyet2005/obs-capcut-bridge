@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     obs_reconnect_max_seconds: int = 30
     video_extensions: list[str] = [".mkv", ".mp4", ".mov", ".flv", ".ts"]
     cors_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
+    capcut_exe: str | None = None
+    capcut_drafts_root: str | None = None
+    generated_draft_prefix: str = "OCCB-"
+    verified_format_versions: list[str] = ["119.0.0"]
+    templates_storage_dir: str = "../storage/templates"
 
 
 settings = Settings()

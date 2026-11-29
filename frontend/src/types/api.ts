@@ -49,3 +49,82 @@ export type SystemStatus = {
   opencv: boolean;
   obsws_python: boolean;
 };
+
+export type TemplateStatus =
+  "ready" | "needs_mapping" | "incompatible" | "missing_source" | "needs_materialization";
+export type TemplateWarning = { code: string; detail?: string; [key: string]: unknown };
+export type TemplateAnalysis = {
+  slots: TemplateSlot[];
+  warnings: TemplateWarning[];
+  canvas?: { width?: number; height?: number; [key: string]: unknown };
+  fps?: number | null;
+  duration_us?: number | null;
+};
+export type TemplateSlot = {
+  role: string;
+  confidence: number;
+  detail: unknown;
+  [key: string]: unknown;
+};
+export type TemplateMapping = {
+  main_video: { replace: boolean };
+  title: { pattern: string; day_source: "auto_increment" | "manual"; keep_other_lines: boolean };
+  background_music: { policy: "trim" | "loop" | "stop" };
+  fit_to_template: { policy: "fail" | "trim" | "speed_adjust" };
+  export: { resolution: string; fps: number; output_dir: string | null };
+};
+export type TemplateSummary = {
+  id: string;
+  name: string;
+  kind: string;
+  status: TemplateStatus;
+  follow_latest: boolean;
+  source_path: string | null;
+  cover_url: string | null;
+  version: number;
+  warnings: TemplateWarning[];
+  analysis_summary: {
+    main_video?: { speed?: number | null } | null;
+    canvas?: { width?: number; height?: number; [key: string]: unknown };
+    fps?: number | null;
+    duration_us?: number | null;
+    title_pattern?: string | null;
+    music_policy?: string;
+  };
+  last_used_at: string | null;
+};
+export type TemplateDetail = TemplateSummary & {
+  analysis: TemplateAnalysis;
+  mapping: TemplateMapping;
+  versions: { version: number; content_hash: string; created_at: string }[];
+};
+export type TemplateList = { status: string; items: TemplateSummary[] };
+export type TemplateDiscovery = {
+  status: string;
+  reason: string | null;
+  items: TemplateCandidate[];
+};
+export type TemplateCandidate = {
+  path: string;
+  name: string;
+  modified_at: string;
+  duration: number;
+  cover: string | null;
+  empty: boolean;
+  importable: boolean;
+  status: TemplateStatus;
+  warnings: TemplateWarning[];
+  analysis_summary: TemplateSummary["analysis_summary"];
+};
+export type CapCutStatus = {
+  state: string;
+  installed: boolean;
+  exe_path: string | null;
+  version: string | null;
+  drafts_root: string | null;
+  drafts_state: string;
+  draft_count: number;
+  running: boolean;
+  reason: string | null;
+  drafts_reason: string | null;
+};

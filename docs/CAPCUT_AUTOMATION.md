@@ -14,7 +14,7 @@ Không phụ thuộc một tầng duy nhất; mỗi job ghi tầng đã dùng v�
 Dữ liệu thật (CapCut 4.6.0, draft `new_version 119.0.0`): `draft_content.json` là **JSON thuần không mã hóa**, 15 KB/project mẫu; `canvas 1920×1080`, `fps 30`.
 Các bước (khớp trạng thái job):
 1. `VALIDATING` – video tồn tại/probe được; template `ready`; CapCut chưa mở draft đích; phiên bản định dạng đã kiểm chứng.
-2. `CLONING_TEMPLATE` – copy snapshot template sang thư mục draft mới trong **drafts root** (`root_meta_info.json → root_path`), id/tên mới; ghi lại metadata (xem [gotcha](TEMPLATE_MANAGEMENT.md)); đăng ký vào `root_meta_info.json`.
+2. `CLONING_TEMPLATE` – copy snapshot template sang thư mục draft mới trong **drafts root** (`draft_root_path` trong `root_meta_info.json → all_draft_store`, không phải `root_path`), id/tên mới; ghi lại metadata (xem [gotcha](TEMPLATE_MANAGEMENT.md)); đăng ký vào `root_meta_info.json`.
 3. `REPLACING_MEDIA` – cập nhật `materials.videos[0]`: `path`, `duration`, `width`, `height`, `material_name`, id; audio gốc nếu có.
 4. `UPDATING_TIMELINE` – tính lại theo [công thức thời lượng](TEMPLATE_MANAGEMENT.md): segment video/âm thanh/nhạc, text token, `duration`, `tm_duration`; giữ nguyên mọi trường còn lại.
 5. Kết quả: draft mở được trong CapCut → job `WAITING_FOR_USER` ("project ready") ở Phase 3; Phase 4 tiếp tục sang export tự động.
