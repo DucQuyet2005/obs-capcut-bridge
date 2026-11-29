@@ -49,4 +49,5 @@ if FRONTEND_DIST.is_dir():
         requested = (FRONTEND_DIST / path).resolve()
         if requested.is_relative_to(FRONTEND_DIST.resolve()) and requested.is_file():
             return FileResponse(requested)
-        return FileResponse(FRONTEND_DIST / "index.html")
+        # index.html references hashed bundles; never let a dock (CEF) cache a stale copy.
+        return FileResponse(FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-cache"})

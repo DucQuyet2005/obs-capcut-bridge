@@ -71,6 +71,7 @@ PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Brows
 
 ## Nhật ký tiến độ
 - 2026-11-29: chuẩn hóa tài liệu; lập roadmap; bắt đầu Phase 1.
+- 2026-11-29: Người dùng báo dock OBS vẫn không tự chọn video mới. Điều tra: bản code đúng (tái hiện bằng Chrome: video `obs_event` mới xuất hiện khi dock đang mở → tự chọn, kể cả sau khi chọn tay video cũ) nhưng dock trong OBS giữ JS cũ trong bộ nhớ (thẻ vẫn ghi "Latest recording" dù đang chọn video không mới nhất). Cách xử lý: tải lại dock (đóng/mở lại dock hoặc khởi động lại OBS) sau mỗi lần build; backend nay gửi `Cache-Control: no-cache` cho `index.html`. Chưa có cơ chế tự reload khi có bản build mới (ghi nhận, chưa làm).
 - 2026-11-29: Hotfix Phase 1 sau thử live trên OBS thật: tự chọn video mới từ OBS event, giờ local đúng múi giờ; xác nhận nguồn `obs_event` qua DB. Test: backend 55, frontend 30.
 - 2026-11-29: Phase 2 hoàn thành (3 lát Codex: discovery+reader, DB+service+API, frontend). Sửa sau nghiệm thu: drafts root lấy từ `draft_root_path` (giả định `root_path` sai); đường dẫn giữ nguyên hoa/thường (bỏ `normcase`, so khớp không phân biệt hoa thường). Phase 3 chưa bắt đầu; việc đầu tiên là spike CapCut.
 - 2026-11-29: Phase 1 code hoàn thành (3 lát giao Codex: backend dữ liệu, OBS gateway, frontend dock). Sửa sau nghiệm thu: (1) `auth_failed` không còn nhầm với timeout, (2) quét thư mục theo chế độ output OBS (Advanced dùng `RecFilePath`), (3) pytest basetemp trong repo. Phase 2 là phase kế tiếp; chưa bắt đầu.
