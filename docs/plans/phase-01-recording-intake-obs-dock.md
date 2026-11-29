@@ -1,6 +1,6 @@
 # Phase 1 — Nhận video từ OBS + Dock
 
-Trạng thái: 🟡 code hoàn thành 2026-11-29; còn kiểm chứng live OBS (tiêu chí 7). Chi tiết: [ROADMAP](../ROADMAP.md#phase-1--nhận-video-từ-obs--dock).
+Trạng thái: ✅ hoàn thành 2026-11-29; kiểm chứng live Stop Recording đạt (nguồn `obs_event`), đã hotfix tự chọn video mới + múi giờ local; còn nên quay thử lại sau khi restart backend. Chi tiết: [ROADMAP](../ROADMAP.md#phase-1--nhận-video-từ-obs--dock).
 
 ## Mục tiêu
 Sau khi bấm Stop Recording trong OBS, video xuất hiện trong dock OBS; người dùng có thể chọn video khác. **Không tạo job** ở bất kỳ bước nào của phase này.
@@ -54,7 +54,7 @@ Thứ tự thực hiện (giao Codex theo lát ≤ ~8 phút, nghiệm thu từng
 4. Mỗi trạng thái OBS (`dependency_missing`, `disabled_or_unreachable`, `auth_failed`, `connected`) có test; không rò password vào log/status (test bắt log).
 5. `/recordings` POST từ chối: path không tồn tại, thư mục, đuôi lạ → 422 có `code`.
 6. `/dock` render không có sidebar; hiển thị trạng thái OBS, video mới nhất, danh sách gần đây, nút chọn video; Start Editing vô hiệu hóa.
-7. Kiểm chứng live (người dùng bật OBS WebSocket + đặt password trong `.env`): Stop Recording thật → video xuất hiện trong dock trong ≤ 5 s. Nếu chưa thực hiện được: ghi "chưa kiểm chứng live" trong ROADMAP, **không** đánh dấu ✅.
+7. (ĐÃ đạt 2026-11-29: Stop thật → `obs_event` ≤ 1 s; hotfix chọn video/múi giờ) Kiểm chứng live (người dùng bật OBS WebSocket + đặt password trong `.env`): Stop Recording thật → video xuất hiện trong dock trong ≤ 5 s. Nếu chưa thực hiện được: ghi "chưa kiểm chứng live" trong ROADMAP, **không** đánh dấu ✅.
 
 ## Lệnh kiểm tra
 ```
@@ -64,3 +64,9 @@ cd frontend; bun run format:check; bun run lint; bun run typecheck; bun run test
 
 ## Điều kiện hoàn thành Phase
 Tiêu chí 1–6 đạt + tài liệu đồng bộ; tiêu chí 7 đạt hoặc ghi nhận rõ là việc còn lại của người dùng (không chặn Phase 2 nhưng chặn nhãn "đã kiểm chứng live" của OBS integration).
+
+## Quy tắc chọn video trong dock (sau hotfix)
+- Video từ OBS event có id lớn hơn id `obs_event` đã thấy (localStorage `occb.lastSeenObsRecordingId`) được tự chọn.
+- Lần quan sát đầu tiên (chưa có marker) chọn video mới nhất; id đã lưu từ code cũ không được coi là lựa chọn chủ động.
+- Lựa chọn thủ công được giữ cho tới khi có video `obs_event` mới hơn; Scan folders không đổi lựa chọn; Browse/Add chọn video vừa thêm.
+- Thời gian: API luôn trả UTC có múi giờ; dock hiển thị theo múi giờ local của Windows.

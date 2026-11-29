@@ -1,7 +1,28 @@
-from datetime import datetime
-from typing import Any, Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+
+
+def ensure_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+UtcDateTime = Annotated[datetime, AfterValidator(ensure_utc)]
+
+
+def normalize_datetime_values(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return ensure_utc(value)
+    if isinstance(value, dict):
+        return {key: normalize_datetime_values(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [normalize_datetime_values(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(normalize_datetime_values(item) for item in value)
+    return value
 
 
 class HealthResponse(BaseModel):
@@ -33,7 +54,7 @@ class ObsStatusResponse(BaseModel):
         "disabled",
     ]
     recording_active: bool
-    last_event_at: datetime | None
+    last_event_at: UtcDateTime | None
     last_error: str | None
 
 
@@ -45,8 +66,8 @@ class JobSummary(BaseModel):
     template_path: str
     output_path: str | None
     error: str | None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class JobListResponse(BaseModel):
@@ -68,10 +89,10 @@ class RecordingSummary(BaseModel):
     fps: float | None
     probe_state: str
     probe_error: str | None
-    recorded_at: datetime
-    discovered_at: datetime
-    created_at: datetime
-    updated_at: datetime
+    recorded_at: UtcDateTime
+    discovered_at: UtcDateTime
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
 
 
 class RecordingListResponse(BaseModel):
@@ -109,12 +130,19 @@ class TemplateMappingRequest(BaseModel):
     export: dict[str, Any] | None = None
 
 
-class TemplateListResponse(BaseModel):
-    status: str = "ready"
+class UtcDatetimeItemsResponse(BaseModel):
     items: list[dict[str, Any]]
 
+    @field_validator("items", mode="before")
+    @classmethod
+    def normalize_item_datetimes(cls, value: Any) -> Any:
+        return normalize_datetime_values(value)
 
-class TemplateDiscoveryResponse(BaseModel):
+
+class TemplateListResponse(UtcDatetimeItemsResponse):
+    status: str = "ready"
+
+
+class TemplateDiscoveryResponse(UtcDatetimeItemsResponse):
     status: str
     reason: str | None = None
-    items: list[dict[str, Any]]

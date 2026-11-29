@@ -10,10 +10,15 @@ from app.api.schemas import (
     TemplateImportRequest,
     TemplateListResponse,
     TemplateMappingRequest,
+    normalize_datetime_values,
 )
 from app.services.templates import TemplateInputError, TemplateService
 
 router = APIRouter()
+
+
+def _with_utc_datetimes(payload: dict[str, object]) -> dict[str, object]:
+    return normalize_datetime_values(payload)
 
 
 def _error(error: TemplateInputError) -> JSONResponse:
@@ -34,7 +39,7 @@ def latest_template(session: Annotated[Session, Depends(get_database_session)]) 
         return _error(error)
     if record is None:
         return JSONResponse(status_code=404, content={"code": "latest_template_not_imported", "detail": "Latest project has not been imported."})
-    return service.detail(record.id)
+    return _with_utc_datetimes(service.detail(record.id))
 
 
 @router.get("/templates", response_model=TemplateListResponse)
@@ -54,7 +59,7 @@ def import_template(payload: TemplateImportRequest, session: Annotated[Session, 
     try:
         service = TemplateService(session)
         template = service.import_draft(payload.draft_path, payload.name, payload.follow_latest)
-        return service.detail(template.id)
+        return _with_utc_datetimes(service.detail(template.id))
     except TemplateInputError as error:
         return _error(error)
 
@@ -62,7 +67,7 @@ def import_template(payload: TemplateImportRequest, session: Annotated[Session, 
 @router.get("/templates/{template_id}", response_model=None)
 def get_template(template_id: str, session: Annotated[Session, Depends(get_database_session)]) -> dict[str, object] | JSONResponse:
     try:
-        return TemplateService(session).detail(template_id)
+        return _with_utc_datetimes(TemplateService(session).detail(template_id))
     except TemplateInputError as error:
         return _error(error)
 
@@ -72,7 +77,7 @@ def update_mapping(template_id: str, payload: TemplateMappingRequest, session: A
     try:
         service = TemplateService(session)
         service.update_mapping(template_id, payload.model_dump(exclude_unset=True))
-        return service.detail(template_id)
+        return _with_utc_datetimes(service.detail(template_id))
     except TemplateInputError as error:
         return _error(error)
 
@@ -82,7 +87,7 @@ def refresh_template(template_id: str, session: Annotated[Session, Depends(get_d
     try:
         service = TemplateService(session)
         service.refresh(template_id)
-        return service.detail(template_id)
+        return _with_utc_datetimes(service.detail(template_id))
     except TemplateInputError as error:
         return _error(error)
 

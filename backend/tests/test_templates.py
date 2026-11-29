@@ -164,6 +164,7 @@ def test_templates_api_import_summary_cover_and_mapping(
         payload = imported.json()
         assert payload["version"] == 1
         assert payload["status"] in {"ready", "needs_mapping", "incompatible"}
+        assert payload["versions"][0]["created_at"].endswith(("Z", "+00:00"))
         assert client.get(payload["cover_url"]).status_code == 200
         bad = client.put(f"/api/v1/templates/{payload['id']}/mapping", json={"bad": True})
         status = client.get("/api/v1/capcut/status")

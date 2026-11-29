@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.integrations.media import probe
+from app.integrations.obs.websocket_gateway import ObsGatewayStatus
 from app.main import app
 from app.models import RecordingRecord
 from app.services.recordings import RecordingInputError, RecordingService
@@ -134,6 +135,36 @@ def test_recordings_api_returns_code_for_bad_file_paths(
     assert missing.json()["code"] == "file_not_found"
     assert directory.json()["code"] == "is_directory"
     assert extension.json()["code"] == "unsupported_extension"
+
+
+def test_recording_and_obs_api_datetimes_include_utc_timezone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("app.services.recordings.probe_video", fake_probe)
+    monkeypatch.setattr(
+        "app.integrations.obs.websocket_gateway.ObsWebSocketGateway.status",
+        lambda _: ObsGatewayStatus(
+            state="disabled_or_unreachable",
+            connected=False,
+            recording_active=False,
+            last_event_at=datetime(2026, 11, 29, 12, 52, 15),
+            last_error=None,
+        ),
+    )
+    video = tmp_path / "recorded.mkv"
+    video.write_bytes(b"video")
+
+    with TestClient(app) as client:
+        recording = client.post("/api/v1/recordings", json={"path": str(video)})
+        recordings = client.get("/api/v1/recordings")
+        obs_status = client.get("/api/v1/obs/status")
+
+    assert recording.status_code == 201
+    assert recordings.status_code == obs_status.status_code == 200
+    recording_body = recordings.json()["items"][0]
+    for field in ("recorded_at", "discovered_at", "created_at", "updated_at"):
+        assert recording_body[field].endswith(("Z", "+00:00"))
+    assert obs_status.json()["last_event_at"].endswith(("Z", "+00:00"))
 
 
 def test_probe_falls_back_to_unavailable_without_video_dependencies(

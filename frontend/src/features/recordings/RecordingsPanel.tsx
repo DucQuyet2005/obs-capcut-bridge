@@ -10,10 +10,19 @@ import {
 import type { RecordingSummary } from "../../types/api";
 import { formatDateTime, formatDuration, formatFrameRate, formatSize } from "./format";
 import {
+  readLastSeenObsRecordingId,
   readSelectedRecordingId,
-  resolveSelectedRecordingId,
+  resolveRecordingSelection,
+  newestRecording,
+  storeLastSeenObsRecordingId,
   storeSelectedRecordingId,
 } from "./selection";
+
+const recordingSourceLabels: Record<RecordingSummary["source"], string> = {
+  obs_event: "OBS Event",
+  folder_scan: "Folder Scan",
+  manual: "Manual",
+};
 
 type Props = { pollInterval?: number | false; compact?: boolean };
 
@@ -36,7 +45,7 @@ function RecordingCard({ recording }: { recording: RecordingSummary }) {
     <article className="recording-card">
       <div className="recording-title-row">
         <h3 title={recording.file_name}>{recording.file_name}</h3>
-        <span className="badge">{recording.source.replace("_", " ")}</span>
+        <span className="badge">{recordingSourceLabels[recording.source]}</span>
       </div>
       <p className="recording-meta">{metadata(recording)}</p>
       <p className="recorded-time">Recorded {formatDateTime(recording.recorded_at)}</p>
@@ -64,15 +73,20 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
   });
   const recordings = useMemo(() => recordingsQuery.data?.items ?? [], [recordingsQuery.data]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [lastSeenObsId, setLastSeenObsId] = useState<number | null>(() =>
+    readLastSeenObsRecordingId(),
+  );
   const [path, setPath] = useState("");
   const [pickerUnavailable, setPickerUnavailable] = useState(false);
   const [scanSummary, setScanSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const addMutation = useMutation({
     mutationFn: addRecording,
-    onSuccess: async () => {
+    onSuccess: async (recording) => {
       setPath("");
       setActionError(null);
+      setSelectedId(recording.id);
+      storeSelectedRecordingId(recording.id);
       await queryClient.invalidateQueries({ queryKey: ["recordings"] });
     },
     onError: (error: Error) => setActionError(errorMessage(error)),
@@ -89,27 +103,32 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
     onError: (error: Error) => setActionError(errorMessage(error)),
   });
 
-  const newestId = useMemo(
+  const selection = useMemo(
     () =>
-      resolveSelectedRecordingId(
+      resolveRecordingSelection(
         recordings,
         selectedId === null ? readSelectedRecordingId() : String(selectedId),
+        lastSeenObsId,
       ),
-    [recordings, selectedId],
+    [recordings, selectedId, lastSeenObsId],
   );
-  const selectedRecording = recordings.find((recording) => recording.id === newestId) ?? null;
+  const selectedRecording =
+    recordings.find((recording) => recording.id === selection.selectedId) ?? null;
+  const latestRecording = newestRecording(recordings);
+  const firstCardTitle =
+    selectedRecording?.id === latestRecording?.id ? "Latest recording" : "Selected recording";
 
   useEffect(() => {
-    if (recordings.length === 0) {
-      setSelectedId(null);
-      return;
+    if (!recordingsQuery.isSuccess) return;
+    if (selection.selectedId !== null && selection.selectedId !== selectedId) {
+      setSelectedId(selection.selectedId);
+      storeSelectedRecordingId(selection.selectedId);
     }
-    const nextId = resolveSelectedRecordingId(
-      recordings,
-      selectedId === null ? readSelectedRecordingId() : String(selectedId),
-    );
-    if (nextId !== selectedId) setSelectedId(nextId);
-  }, [recordings, selectedId]);
+    if (selection.lastSeenObsId !== null && selection.lastSeenObsId !== lastSeenObsId) {
+      setLastSeenObsId(selection.lastSeenObsId);
+      storeLastSeenObsRecordingId(selection.lastSeenObsId);
+    }
+  }, [recordingsQuery.isSuccess, selection, selectedId, lastSeenObsId]);
 
   function selectRecording(id: number) {
     setSelectedId(id);
@@ -150,14 +169,14 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
   return (
     <div className="recordings-content">
       <section aria-labelledby={compact ? "latest-heading" : "recordings-heading"}>
-        {!compact && <h2 id="recordings-heading">Latest recording</h2>}
+        {!compact && <h2 id="recordings-heading">{firstCardTitle}</h2>}
         {recordingsQuery.isPending && <p className="muted">Loading recordings…</p>}
         {recordingsQuery.isError && (
           <p className="inline-error">{errorMessage(recordingsQuery.error)}</p>
         )}
         {recordingsQuery.isSuccess && selectedRecording && (
           <>
-            {compact && <h2 id="latest-heading">Latest recording</h2>}
+            {compact && <h2 id="latest-heading">{firstCardTitle}</h2>}
             <RecordingCard recording={selectedRecording} />
           </>
         )}
@@ -174,8 +193,8 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
               <li key={recording.id}>
                 <button
                   type="button"
-                  className={`recording-choice${newestId === recording.id ? " selected" : ""}`}
-                  aria-pressed={newestId === recording.id}
+                  className={`recording-choice${selection.selectedId === recording.id ? " selected" : ""}`}
+                  aria-pressed={selection.selectedId === recording.id}
                   onClick={() => selectRecording(recording.id)}
                 >
                   <span className="recording-choice-name">{recording.file_name}</span>

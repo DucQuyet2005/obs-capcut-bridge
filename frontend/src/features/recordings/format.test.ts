@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatSize } from "./format";
+import { formatDateTime, formatDuration, formatSize } from "./format";
 
 describe("recording formatters", () => {
   it("formats durations as mm:ss or hh:mm:ss", () => {
@@ -12,5 +12,10 @@ describe("recording formatters", () => {
   it("formats sizes as MB or GB", () => {
     expect(formatSize(1024 ** 2)).toBe("1.0 MB");
     expect(formatSize(2 * 1024 ** 3)).toBe("2.00 GB");
+  });
+
+  it("formats timezone-aware timestamps in the browser's local timezone", () => {
+    const value = "2026-11-29T12:52:15+00:00";
+    expect(formatDateTime(value)).toBe(new Date(value).toLocaleString());
   });
 });
