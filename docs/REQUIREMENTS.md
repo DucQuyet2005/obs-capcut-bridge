@@ -10,8 +10,12 @@ Dữ liệu thật quan sát trên máy phát triển (74/74 project CapCut hi�
 
 Hệ quả thiết kế: "template" trong thực tế là **project CapCut đã hoàn thiện gần nhất**; thời lượng timeline = thời lượng nguồn ÷ tốc độ.
 
+> Lưu ý: nội dung trên là **một trường hợp sử dụng hiện tại**, không phải giới hạn của sản phẩm. Sau này người dùng sẽ edit nhiều loại video với nhiều template/preset/hiệu ứng/tốc độ khác nhau; mọi quy luật riêng phải nằm ở **template** (phân tích + mapping), không ở core.
+
 ## 2. Mục tiêu
 Tiện ích tích hợp trực tiếp vào OBS giúp: nhận video vừa quay → chọn template CapCut → Start Editing → clone template, thay media, cập nhật timeline, điều khiển CapCut, export MP4 → hiển thị kết quả trong OBS. Mở rộng sau: đăng TikTok và hẹn giờ.
+
+Mục tiêu mở rộng: người dùng edit một video mới bằng CapCut như bình thường → tool **phát hiện, phân tích, đề xuất** lưu phong cách đó thành template → người dùng xác nhận → dùng lại cho các video sau. Flow: *Edit thủ công trong CapCut → lưu project/preset → tool phát hiện và phân tích → so với template hiện có (fingerprint) → đề xuất lưu mới/cập nhật phiên bản → người dùng xác nhận → template vào thư viện.* Flow hằng ngày: *OBS quay → Stop (chỉ ghi nhận) → chọn template đã lưu → Start Editing → CapCut edit và export.*
 
 ## 3. Nghiệp vụ bắt buộc
 1. **Stop Recording chỉ ghi nhận** đường dẫn + thông tin video. Không tự edit.
@@ -21,7 +25,8 @@ Tiện ích tích hợp trực tiếp vào OBS giúp: nhận video vừa quay �
 5. Template lấy từ CapCut và tái sử dụng; thiết lập một lần, dùng cho các video sau. Không mapping lại từ đầu mỗi lần.
 6. Không sửa video gốc, không sửa/ghi đè template gốc; mỗi lần edit có project/phiên riêng, mở lại được trong CapCut.
 7. Không báo thành công giả; có xử lý lỗi, fallback, Cancel, Retry.
-8. Không giả định tính năng chưa được CapCut hỗ trợ (đọc thư viện template cloud, export bằng CLI, …) là tồn tại.
+8. Không hardcode quy luật của một loại video (tốc độ, `Day N`, số track…) vào core; chủ động phát hiện nhưng **không tự lưu** hay ghi đè template.
+9. Không giả định tính năng chưa được CapCut hỗ trợ (đọc thư viện template cloud, export bằng CLI, …) là tồn tại.
 
 ## 4. Phạm vi chức năng
 | Nhóm | Chức năng | Phase |

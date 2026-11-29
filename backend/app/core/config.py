@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     generated_draft_prefix: str = "OCCB-"
     verified_format_versions: list[str] = ["119.0.0"]
     templates_storage_dir: str = "../storage/templates"
+    draft_watch_seconds: float = 15  # 0 disables the background draft watcher
+    draft_stable_seconds: float = 5  # a draft must be unchanged this long before analysis
+    style_similarity_threshold: float = 0.75  # >= : a variant of a template (new version)
+    same_style_threshold: float = 0.9  # >= : the same style (no suggestion)
+    capcut_presets_dir: str | None = None
 
 
 settings = Settings()

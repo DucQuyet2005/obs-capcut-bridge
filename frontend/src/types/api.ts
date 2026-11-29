@@ -66,10 +66,18 @@ export type TemplateSlot = {
   detail: unknown;
   [key: string]: unknown;
 };
+export type VariableRule = {
+  slot_id: string | null;
+  kind: "counter" | "text" | "filename" | "date";
+  pattern: string;
+  source: "auto_increment" | "manual" | "filename" | "date" | "keep";
+  keep_other_lines: boolean;
+};
+export type AudioRule = { slot_id: string | null; policy: "trim" | "loop" | "stop" | "keep" };
 export type TemplateMapping = {
   main_video: { replace: boolean };
-  title: { pattern: string; day_source: "auto_increment" | "manual"; keep_other_lines: boolean };
-  background_music: { policy: "trim" | "loop" | "stop" };
+  variables: VariableRule[];
+  audio: AudioRule[];
   fit_to_template: { policy: "fail" | "trim" | "speed_adjust" };
   export: { resolution: string; fps: number; output_dir: string | null };
 };
@@ -89,8 +97,11 @@ export type TemplateSummary = {
     fps?: number | null;
     duration_us?: number | null;
     title_pattern?: string | null;
-    music_policy?: string;
+    music_policy?: string | null;
+    item_count?: number;
   };
+  is_default: boolean;
+  fingerprint: string | null;
   last_used_at: string | null;
 };
 export type TemplateDetail = TemplateSummary & {
@@ -128,3 +139,18 @@ export type CapCutStatus = {
   reason: string | null;
   drafts_reason: string | null;
 };
+export type TemplateSuggestion = {
+  id: number;
+  kind: "new_style" | "new_version";
+  status: string;
+  draft_name: string;
+  draft_path: string;
+  member_count: number;
+  matched_template_id: string | null;
+  matched_template_name: string | null;
+  similarity: number | null;
+  cover_url: string | null;
+  summary: Record<string, unknown>;
+};
+export type TemplateSuggestionList = { status: string; items: TemplateSuggestion[] };
+export type SuggestionScanResult = { status: string; analyzed?: number };

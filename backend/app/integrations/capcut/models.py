@@ -62,3 +62,6 @@ class DraftAnalysis:
     slots: list[DraftSlot]
     warnings: list[DraftWarning]
     status: DraftStatus
+    inventory: list[dict[str, Any]] = field(default_factory=list)
+    fingerprint: str | None = None
+    features: list[str] = field(default_factory=list)

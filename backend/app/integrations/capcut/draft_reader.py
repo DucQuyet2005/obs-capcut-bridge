@@ -5,9 +5,16 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings, settings
+from app.integrations.capcut.fingerprint import (
+    build_inventory,
+    fingerprint,
+    style_features,
+)
 from app.integrations.capcut.models import DraftAnalysis, DraftSlot, DraftWarning
 
-_DAY_PATTERN = re.compile(r"\bDay\s*(\d+)\b", re.IGNORECASE)
+# Generic "counter" detector: "<word> <number>" (e.g. "Episode 12", "Part 3").
+# Nothing here is specific to one kind of video; the matched pattern is stored per template.
+_COUNTER_PATTERN = re.compile(r"\b([^\W\d_]+)\s*(\d+)\b")
 
 
 class DraftReadError(ValueError):
@@ -206,12 +213,17 @@ def analyze(
         text = _text_value(material.get("content"))
         if text:
             title_candidates.append((material, text_segments.get(material_id, {}), text))
-    matched = next((candidate for candidate in title_candidates if _DAY_PATTERN.search(candidate[2])), None)
+    matched = next((candidate for candidate in title_candidates if _COUNTER_PATTERN.search(candidate[2])), None)
     if matched:
         material, segment, text = matched
-        day = _DAY_PATTERN.search(text)
+        counter = _COUNTER_PATTERN.search(text)
         confidence = 0.95
-        detail = {"pattern": "Day {day}", "day": int(day.group(1)), "text": text}
+        detail = {
+            "pattern": f"{counter.group(1)} {{n}}",
+            "kind": "counter",
+            "n": int(counter.group(2)),
+            "text": text,
+        }
     elif title_candidates:
         material, segment, text = title_candidates[0]
         confidence = 0.55
@@ -290,6 +302,11 @@ def analyze(
     platform = content.get("platform")
     app_version = platform.get("app_version") if isinstance(platform, dict) else None
     app_version = str(app_version) if app_version is not None else None
+    has_compound = bool(_items(materials, "drafts"))
+    if has_compound:
+        warnings.append(DraftWarning("contains_compound_clip"))
+    inventory = build_inventory(content)
+    features = style_features(inventory, canvas, fps, has_compound=has_compound)
     if format_version not in config.verified_format_versions:
         warnings.append(DraftWarning("unverified_format_version", format_version))
 
@@ -315,6 +332,9 @@ def analyze(
         slots=slots,
         warnings=warnings,
         status=status,
+        inventory=inventory,
+        fingerprint=fingerprint(features),
+        features=features,
     )
 
 

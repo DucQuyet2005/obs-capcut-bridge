@@ -14,8 +14,10 @@ from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging
 from app.integrations.obs.websocket_gateway import ObsWebSocketGateway
 from app.services.obs_intake import register_obs_recording
+from app.workers.draft_watcher import DraftWatcher
 
 obs_gateway = ObsWebSocketGateway(settings, register_obs_recording)
+draft_watcher = DraftWatcher(settings)
 
 
 @asynccontextmanager
@@ -23,11 +25,14 @@ async def lifespan(application: FastAPI):
     configure_logging()
     command.upgrade(Config("alembic.ini"), "head")
     application.state.obs_gateway = obs_gateway
+    application.state.draft_watcher = draft_watcher
+    draft_watcher.start()
     if settings.obs_enabled:
         obs_gateway.start()
     try:
         yield
     finally:
+        draft_watcher.stop()
         if settings.obs_enabled:
             obs_gateway.stop()
 

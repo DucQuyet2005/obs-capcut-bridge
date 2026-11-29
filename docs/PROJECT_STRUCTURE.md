@@ -17,8 +17,8 @@ backend/
       obs/                   ✅ Protocol + `websocket_gateway.py` (obsws-python, supervisor, heartbeat)
       media/                 ✅ ffprobe/OpenCV probe
       capcut/                ✅ Protocol; ✅ discovery + draft_reader (P2); 🔜 draft cloner/patcher (P3), UI driver (P4)
-    workers/capcut_worker.py ✅ lock dùng chung; 🔜 worker thật (P3–P4)
-  alembic/versions/          ✅ 0001_create_jobs, 0002_recordings; 0003_templates
+    workers/capcut_worker.py ✅ lock dùng chung; draft_watcher.py ✅ (2B); 🔜 worker thật (P3–P4)
+  alembic/versions/          ✅ 0001_create_jobs, 0002_recordings; 0003_templates, 0004_dynamic_templates
   tests/                     ✅ health, jobs, state machine, worker serialization, frontend serving
 frontend/src/
   app.tsx, routeTree.tsx     ✅ shell quản trị + 7 route + route `/dock` không shell

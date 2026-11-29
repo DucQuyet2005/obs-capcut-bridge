@@ -32,16 +32,21 @@ class MainVideoMapping(BaseModel):
     replace: bool = True
 
 
-class TitleMapping(BaseModel):
+class VariableRule(BaseModel):
+    """A text slot whose content changes per video (counter, filename, date, free text)."""
+
     model_config = ConfigDict(extra="forbid")
-    pattern: str = "Day {day}"
-    day_source: Literal["auto_increment", "manual"] = "auto_increment"
+    slot_id: str | None = None
+    kind: Literal["counter", "text", "filename", "date"] = "counter"
+    pattern: str = "{n}"
+    source: Literal["auto_increment", "manual", "filename", "date", "keep"] = "auto_increment"
     keep_other_lines: bool = True
 
 
-class MusicMapping(BaseModel):
+class AudioRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    policy: Literal["trim", "loop", "stop"] = "trim"
+    slot_id: str | None = None
+    policy: Literal["trim", "loop", "stop", "keep"] = "trim"
 
 
 class FitMapping(BaseModel):
@@ -59,8 +64,8 @@ class ExportMapping(BaseModel):
 class TemplateMapping(BaseModel):
     model_config = ConfigDict(extra="forbid")
     main_video: MainVideoMapping = Field(default_factory=MainVideoMapping)
-    title: TitleMapping = Field(default_factory=TitleMapping)
-    background_music: MusicMapping = Field(default_factory=MusicMapping)
+    variables: list[VariableRule] = Field(default_factory=list)
+    audio: list[AudioRule] = Field(default_factory=list)
     fit_to_template: FitMapping = Field(default_factory=FitMapping)
     export: ExportMapping = Field(default_factory=ExportMapping)
 
@@ -91,16 +96,61 @@ class TemplateService:
     def _default_mapping(analysis: DraftAnalysis) -> dict[str, Any]:
         width = analysis.canvas.get("width") or 1920
         height = analysis.canvas.get("height") or 1080
+        variables: list[VariableRule] = []
+        audio: list[AudioRule] = []
+        for slot in analysis.slots:
+            if slot.role == "title_text":
+                if slot.detail.get("kind") == "counter":
+                    variables.append(
+                        VariableRule(
+                            slot_id=slot.material_id,
+                            kind="counter",
+                            pattern=str(slot.detail.get("pattern") or "{n}"),
+                            source="auto_increment",
+                        )
+                    )
+                else:
+                    variables.append(
+                        VariableRule(
+                            slot_id=slot.material_id, kind="text", pattern="{text}", source="keep"
+                        )
+                    )
+            elif slot.role == "background_music":
+                audio.append(AudioRule(slot_id=slot.material_id, policy="trim"))
+            elif slot.role == "original_audio":
+                audio.append(AudioRule(slot_id=slot.material_id, policy="keep"))
         return TemplateMapping(
+            variables=variables,
+            audio=audio,
             export=ExportMapping(
                 resolution=f"{width}x{height}", fps=analysis.fps or 30, output_dir=None
-            )
+            ),
         ).model_dump()
+
+    @staticmethod
+    def _upgrade_mapping(value: dict[str, Any]) -> dict[str, Any]:
+        """Convert Phase-2 mappings (title / background_music) to the generic schema."""
+        upgraded = dict(value)
+        legacy_title = upgraded.pop("title", None)
+        legacy_music = upgraded.pop("background_music", None)
+        if isinstance(legacy_title, dict) and "variables" not in upgraded:
+            source = legacy_title.get("day_source", "auto_increment")
+            upgraded["variables"] = [
+                {
+                    "kind": "counter",
+                    "pattern": str(legacy_title.get("pattern", "{n}")).replace("{day}", "{n}"),
+                    "source": source if source in ("auto_increment", "manual") else "auto_increment",
+                    "keep_other_lines": bool(legacy_title.get("keep_other_lines", True)),
+                }
+            ]
+        if isinstance(legacy_music, dict) and "audio" not in upgraded:
+            upgraded["audio"] = [{"policy": legacy_music.get("policy", "trim")}]
+        return upgraded
 
     @staticmethod
     def _validated_mapping(value: dict[str, Any]) -> dict[str, Any]:
         try:
-            return TemplateMapping.model_validate(value).model_dump()
+            return TemplateMapping.model_validate(TemplateService._upgrade_mapping(value)).model_dump()
         except ValidationError as exc:
             raise TemplateInputError("invalid_mapping", "Mapping contains invalid or unknown fields.") from exc
 
@@ -152,6 +202,8 @@ class TemplateService:
             app_version=analysis.app_version,
             analysis_json=json.dumps(analysis_json),
             mapping_json=json.dumps(mapping),
+            fingerprint=analysis.fingerprint,
+            features_json=json.dumps(analysis.features),
         )
         self.session.add(record)
         self.session.flush()
@@ -194,7 +246,9 @@ class TemplateService:
 
     @staticmethod
     def _analysis_summary(analysis: DraftAnalysis) -> dict[str, Any]:
-        return TemplateService._analysis_summary_from_json(asdict(analysis))
+        return TemplateService._analysis_summary_from_json(
+            asdict(analysis), TemplateService._default_mapping(analysis)
+        )
 
     def import_draft(self, draft_path: str | Path, name: str | None = None, follow_latest: bool = False) -> TemplateRecord:
         source = self.resolve_latest_draft() if follow_latest else self._validate_source(draft_path)
@@ -223,6 +277,37 @@ class TemplateService:
         self.session.add(template)
         self.session.flush()
         self._new_version(template, source, 1)
+        if self.session.scalar(select(TemplateRecord.id).where(TemplateRecord.is_default.is_(True))) is None:
+            template.is_default = True
+        self.session.commit()
+        self.session.refresh(template)
+        return template
+
+    def set_default(self, template_id: str) -> TemplateRecord:
+        template = self.get(template_id)
+        for other in self.session.scalars(select(TemplateRecord).where(TemplateRecord.is_default.is_(True))):
+            other.is_default = False
+        template.is_default = True
+        self.session.commit()
+        self.session.refresh(template)
+        return template
+
+    def add_version_from_draft(self, template_id: str, draft_path: str | Path) -> TemplateRecord:
+        """Add a new version taken from another (variant) project; never overwrites old versions."""
+        template = self.get(template_id)
+        source = self._validate_source(draft_path)
+        normalized = self._normalized(source)
+        clash = self.session.scalar(
+            select(TemplateRecord).where(
+                func.lower(TemplateRecord.source_path) == normalized.lower(),
+                TemplateRecord.id != template.id,
+            )
+        )
+        if clash is not None:
+            raise TemplateInputError("draft_is_other_template", "That project is already another template.")
+        current = self.version(template.current_version_id)
+        template.source_path = normalized
+        self._new_version(template, source, current.version + 1, json.loads(current.mapping_json))
         self.session.commit()
         self.session.refresh(template)
         return template
@@ -335,12 +420,18 @@ class TemplateService:
             "cover_url": f"/api/v1/templates/{template.id}/cover" if cover.is_file() else None,
             "version": version.version,
             "warnings": analysis.get("warnings", []),
-            "analysis_summary": self._analysis_summary_from_json(analysis),
+            "analysis_summary": self._analysis_summary_from_json(
+                analysis, self._upgrade_mapping(json.loads(version.mapping_json))
+            ),
+            "is_default": template.is_default,
+            "fingerprint": version.fingerprint,
             "last_used_at": template.last_used_at,
         }
 
     @staticmethod
-    def _analysis_summary_from_json(analysis: dict[str, Any]) -> dict[str, Any]:
+    def _analysis_summary_from_json(
+        analysis: dict[str, Any], mapping: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         video = next((slot for slot in analysis.get("slots", []) if slot.get("role") == "main_video"), None)
         title = next((slot for slot in analysis.get("slots", []) if slot.get("role") == "title_text"), None)
         return {
@@ -348,14 +439,19 @@ class TemplateService:
             "canvas": analysis.get("canvas", {}), "fps": analysis.get("fps"),
             "duration_us": analysis.get("duration_us"),
             "title_pattern": (title or {}).get("detail", {}).get("pattern"),
-            "music_policy": "trim",
+            "music_policy": next(
+                (rule.get("policy") for rule in (mapping or {}).get("audio", []) if rule.get("policy")),
+                None,
+            ),
+            "fingerprint": analysis.get("fingerprint"),
+            "item_count": len(analysis.get("inventory", [])),
         }
 
     def detail(self, template_id: str) -> dict[str, Any]:
         template = self.get(template_id)
         version = self.version(template.current_version_id)
         return {**self.summary(template), "analysis": json.loads(version.analysis_json),
-                "mapping": json.loads(version.mapping_json), "versions": [
+                "mapping": self._validated_mapping(json.loads(version.mapping_json)), "versions": [
                     {"version": item.version, "content_hash": item.content_hash,
                      "created_at": item.created_at} for item in self.versions(template_id)
                 ]}

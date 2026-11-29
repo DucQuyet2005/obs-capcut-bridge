@@ -92,6 +92,16 @@ def refresh_template(template_id: str, session: Annotated[Session, Depends(get_d
         return _error(error)
 
 
+@router.post("/templates/{template_id}/default", response_model=None)
+def set_default_template(template_id: str, session: Annotated[Session, Depends(get_database_session)]) -> dict[str, object] | JSONResponse:
+    try:
+        service = TemplateService(session)
+        service.set_default(template_id)
+        return _with_utc_datetimes(service.detail(template_id))
+    except TemplateInputError as error:
+        return _error(error)
+
+
 @router.delete("/templates/{template_id}", response_model=None)
 def delete_template(template_id: str, session: Annotated[Session, Depends(get_database_session)]) -> dict[str, str] | JSONResponse:
     try:

@@ -8,11 +8,13 @@ import {
   getTemplates,
   importTemplate,
   refreshTemplate,
+  setDefaultTemplate,
   templateCoverUrl,
   updateTemplateMapping,
   type ApiError,
 } from "../../services/api";
-import type { TemplateMapping } from "../../types/api";
+import type { AudioRule, TemplateMapping, VariableRule } from "../../types/api";
+import { SuggestionsPanel } from "./SuggestionsPanel";
 import { templateStatusClass, templateStatusLabels } from "./status";
 
 function errorText(error: Error): string {
@@ -62,61 +64,92 @@ export function MappingEditor({
   }
   return (
     <form className="template-mapping" onSubmit={submit} aria-label="Template mapping">
-      <label>
-        Title pattern
-        <input
-          value={form.title.pattern}
-          onChange={(event) =>
-            setForm({ ...form, title: { ...form.title, pattern: event.target.value } })
-          }
-        />
-      </label>
-      <label>
-        Day source
-        <select
-          value={form.title.day_source}
-          onChange={(event) =>
-            setForm({
-              ...form,
-              title: {
-                ...form.title,
-                day_source: event.target.value as TemplateMapping["title"]["day_source"],
-              },
-            })
-          }
-        >
-          <option value="auto_increment">Auto increment</option>
-          <option value="manual">Manual</option>
-        </select>
-      </label>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={form.title.keep_other_lines}
-          onChange={(event) =>
-            setForm({ ...form, title: { ...form.title, keep_other_lines: event.target.checked } })
-          }
-        />
-        Keep other title lines
-      </label>
-      <label>
-        Background music policy
-        <select
-          value={form.background_music.policy}
-          onChange={(event) =>
-            setForm({
-              ...form,
-              background_music: {
-                policy: event.target.value as TemplateMapping["background_music"]["policy"],
-              },
-            })
-          }
-        >
-          <option value="trim">Trim</option>
-          <option value="loop">Loop</option>
-          <option value="stop">Stop</option>
-        </select>
-      </label>
+      <fieldset className="mapping-group">
+        <legend>Variables (text that changes per video)</legend>
+        {form.variables.length === 0 && <p className="muted">No variable text in this template.</p>}
+        {form.variables.map((rule, index) => (
+          <div className="mapping-rule" key={`variable-${index}`}>
+            <label>
+              Variable pattern
+              <input
+                value={rule.pattern}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    variables: form.variables.map((item, i) =>
+                      i === index ? { ...item, pattern: event.target.value } : item,
+                    ),
+                  })
+                }
+              />
+            </label>
+            <label>
+              Variable source
+              <select
+                value={rule.source}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    variables: form.variables.map((item, i) =>
+                      i === index
+                        ? { ...item, source: event.target.value as VariableRule["source"] }
+                        : item,
+                    ),
+                  })
+                }
+              >
+                <option value="auto_increment">Auto increment</option>
+                <option value="manual">Manual</option>
+                <option value="filename">Video file name</option>
+                <option value="date">Recording date</option>
+                <option value="keep">Keep as in template</option>
+              </select>
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={rule.keep_other_lines}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    variables: form.variables.map((item, i) =>
+                      i === index ? { ...item, keep_other_lines: event.target.checked } : item,
+                    ),
+                  })
+                }
+              />
+              Keep other lines of this text
+            </label>
+          </div>
+        ))}
+      </fieldset>
+      <fieldset className="mapping-group">
+        <legend>Audio</legend>
+        {form.audio.length === 0 && <p className="muted">No audio track in this template.</p>}
+        {form.audio.map((rule, index) => (
+          <label key={`audio-${index}`}>
+            Audio policy
+            <select
+              value={rule.policy}
+              onChange={(event) =>
+                setForm({
+                  ...form,
+                  audio: form.audio.map((item, i) =>
+                    i === index
+                      ? { ...item, policy: event.target.value as AudioRule["policy"] }
+                      : item,
+                  ),
+                })
+              }
+            >
+              <option value="trim">Trim to video length</option>
+              <option value="loop">Loop</option>
+              <option value="stop">Stop when it ends</option>
+              <option value="keep">Keep as in template</option>
+            </select>
+          </label>
+        ))}
+      </fieldset>
       <label>
         Fit to template
         <select
@@ -219,6 +252,13 @@ export function TemplatesPage() {
     },
     onError: (error: Error) => setActionError(errorText(error)),
   });
+  const makeDefault = useMutation({
+    mutationFn: setDefaultTemplate,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["templates"] });
+    },
+    onError: (error: Error) => setActionError(errorText(error)),
+  });
   const add = useMutation({
     mutationFn: ({ path, latest }: { path?: string; latest?: boolean }) =>
       importTemplate(path ?? "", undefined, latest),
@@ -273,6 +313,8 @@ export function TemplatesPage() {
         )}
       </section>
 
+      <SuggestionsPanel />
+
       <section className="template-card" aria-labelledby="library-heading">
         <div className="template-heading-row">
           <h2 id="library-heading">Template library</h2>
@@ -305,6 +347,7 @@ export function TemplatesPage() {
                 >
                   {item.name}
                 </button>
+                {item.is_default && <span className="badge">Default</span>}
                 {item.follow_latest && <span className="muted">Latest project</span>}
                 <span className={templateStatusClass(item.status)}>
                   {templateStatusLabels[item.status]}
@@ -320,6 +363,15 @@ export function TemplatesPage() {
                 ))}
               </div>
               <div className="action-row">
+                {!item.is_default && (
+                  <button
+                    type="button"
+                    onClick={() => makeDefault.mutate(item.id)}
+                    disabled={makeDefault.isPending}
+                  >
+                    Set as default
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => refreshOne(item.id)}

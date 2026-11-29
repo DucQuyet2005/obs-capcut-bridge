@@ -73,6 +73,8 @@ const template = (overrides: Partial<TemplateSummary>): TemplateSummary => ({
   version: 1,
   warnings: [],
   analysis_summary: {},
+  is_default: false,
+  fingerprint: null,
   last_used_at: null,
   ...overrides,
 });
@@ -116,4 +118,14 @@ it("shows the empty picker hint and excludes incompatible entries", () => {
   expect(ready).toContain("Day 500");
   expect(ready).not.toContain("Broken");
   expect(ready).toContain("Ready");
+});
+
+it("prefers the default ready template when nothing valid is stored", () => {
+  const list = [
+    template({ id: "a", last_used_at: "2026-11-01T00:00:00Z" }),
+    template({ id: "b", is_default: true }),
+    template({ id: "c", is_default: true, status: "incompatible" }),
+  ];
+  expect(resolveSelectedTemplateId(list, null)).toBe("b");
+  expect(resolveSelectedTemplateId(list, "a")).toBe("a");
 });

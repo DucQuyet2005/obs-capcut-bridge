@@ -124,6 +124,9 @@ class TemplateImportRequest(BaseModel):
 class TemplateMappingRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
     main_video: dict[str, Any] | None = None
+    variables: list[dict[str, Any]] | None = None
+    audio: list[dict[str, Any]] | None = None
+    # Phase-2 shapes, still accepted and converted to variables/audio by the service.
     title: dict[str, Any] | None = None
     background_music: dict[str, Any] | None = None
     fit_to_template: dict[str, Any] | None = None

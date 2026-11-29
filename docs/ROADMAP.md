@@ -8,7 +8,8 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 | 0 | Scaffold | Khung FastAPI/React/SQLite, máy trạng thái job, worker khóa UI, CI | — | ✅ |
 | 1 | Nhận video từ OBS + Dock | Stop Recording → ghi nhận video; dock trong OBS; chọn video khác | 0 | 🟡 code xong, còn kiểm chứng live OBS ([plan](plans/phase-01-recording-intake-obs-dock.md)) |
 | 2 | Template Library (read-only) | Phát hiện/import project CapCut, phân tích, mapping, preview | 1 (dock/UI), 0 | ✅ [plan](plans/phase-02-template-library.md) |
-| 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2 | ⬜ |
+| 2B | Dynamic Template Management | Template generic (không hardcode loại video): inventory, fingerprint, phát hiện chủ động, đề xuất Save as Template/phiên bản, mặc định | 2 | ✅ [plan](plans/phase-02b-dynamic-template-management.md) |
+| 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2B | ⬜ |
 | 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | ⬜ |
 | 5 | Job UX & Library | Lịch sử, video đã xuất, mở video/thư mục/project, tiến trình hoàn chỉnh | 3–4 | ⬜ |
 | 6 | Đóng gói & triển khai | PyInstaller, tự khởi động, cài dock, doctor | 1–5 | ⬜ |
@@ -34,8 +35,16 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Điều kiện hoàn thành**: import thành công project thật (74 project mẫu đều `ready`); phân tích đúng vai trò; không ghi gì vào draft gốc (test hash); UI chọn template trong dock.
 - **Phụ thuộc kỹ thuật**: Phase 1 (UI dock, DB), tài liệu [TEMPLATE_MANAGEMENT](TEMPLATE_MANAGEMENT.md).
 
+## Phase 2B — Dynamic Template Management
+**Trạng thái (2026-11-29): ✅ hoàn thành — [plans/phase-02b-dynamic-template-management.md](plans/phase-02b-dynamic-template-management.md).** Kiểm chứng: backend 75 test, frontend 32 test; live 74 draft thật → 1 đề xuất (74 thành viên) → accept → quét lại 0 đề xuất; hash nguồn không đổi; UI chụp bằng Chrome. Phát hiện khi chạy thật: fingerprint ban đầu cho 31 nhóm vì nhiễu (sắc màu, thiết lập âm thanh nội bộ) → đã sửa bằng nhóm màu, bỏ vật liệu nội bộ, gom nhóm theo độ tương đồng. Lý do chèn: mục tiêu mở rộng thành công cụ tiếp nhận *nhiều phong cách edit do người dùng tạo* (không chỉ video học tiếng Anh 30x/`Day N`). Phase 2 còn hardcode `Day {day}` và chỉ nhận video/text/audio, chưa có fingerprint, phát hiện chủ động, Save as Template, mặc định.
+- **Mục tiêu**: Edit trong CapCut → watcher phát hiện → phân tích (inventory) → fingerprint → đề xuất lưu/cập nhật → người dùng xác nhận → chọn trong dock.
+- **Task**: B1 fingerprint · B2 reader generic · B3 mapping generic · B4 DB+default+version từ draft · B5 suggestion service · B6 watcher+API+presets · B7 frontend · B8 kiểm chứng live + docs.
+- **Điều kiện hoàn thành**: xem plan (74 draft thật → 1 suggestion; không ghi đè; hash nguồn không đổi; core không chứa hằng số của một loại video).
+- **Còn mở (không chặn Phase 3)**: spike định dạng preset (cần người dùng lưu một Compound-clip preset mẫu); materialize template cloud/link; hiệu ứng/transition/keyframe/compound chưa kiểm chứng vì chưa có draft mẫu; Playwright e2e chưa chạy.
+
 ## Phase 3 — Draft Clone + Start Editing
 - **Mục tiêu**: Start Editing tạo draft CapCut mới đúng thời lượng, mở được trong CapCut.
+- **Phụ thuộc mô hình Phase 2B**: clone dựa trên `mapping_json` generic (`variables[]`, `audio[]`, `fit_to_template`), tốc độ/thời lượng lấy từ phân tích của template (không mặc định 30x), item không hiểu → `keep_as_is`.
 - **Task**: **spike** (CapCut nhận draft tiêm vào `root_meta_info.json`? ghi đè? `pycapcut` 119.0.0?) · draft cloner + metadata rewrite · media replacement · timeline retime (công thức ÷ speed, nhạc trim/loop, text token, intro/outro) · bảng `jobs` mở rộng + `job_events` · `JobService`/runner + endpoint Start Editing (chỉ nơi tạo job) · Cancel/Retry · UI dock: nút Start Editing, tiến trình · `WAITING_FOR_USER` "project ready" + nút mở project.
 - **Điều kiện hoàn thành**: draft clone xuất hiện trong Home CapCut và mở/xuất được thủ công; thời lượng đúng công thức; template gốc/video gốc không đổi (hash).
 
@@ -71,6 +80,8 @@ PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Brows
 
 ## Nhật ký tiến độ
 - 2026-11-29: chuẩn hóa tài liệu; lập roadmap; bắt đầu Phase 1.
+- 2026-11-29: Phase 2B hoàn thành: inventory + fingerprint + watcher + đề xuất Save as Template/phiên bản + template mặc định + UI. Lỗi tìm ra khi chạy thật và đã sửa: fingerprint nhạy với nhiễu → 31 nhóm thay vì 1.
+- 2026-11-29: Định hướng mới: tool tiếp nhận nhiều phong cách edit (không chỉ video 30x). Nghiên cứu: preset `Presets/{Adjust,Combination,Text_V2}` rỗng nên chưa biết định dạng; draft 74/74 không có compound/effects/transitions → inventory phải generic. Chèn Phase 2B trước Phase 3; viết lại TEMPLATE_MANAGEMENT.
 - 2026-11-29: Người dùng báo dock OBS vẫn không tự chọn video mới. Điều tra: bản code đúng (tái hiện bằng Chrome: video `obs_event` mới xuất hiện khi dock đang mở → tự chọn, kể cả sau khi chọn tay video cũ) nhưng dock trong OBS giữ JS cũ trong bộ nhớ (thẻ vẫn ghi "Latest recording" dù đang chọn video không mới nhất). Cách xử lý: tải lại dock (đóng/mở lại dock hoặc khởi động lại OBS) sau mỗi lần build; backend nay gửi `Cache-Control: no-cache` cho `index.html`. Chưa có cơ chế tự reload khi có bản build mới (ghi nhận, chưa làm).
 - 2026-11-29: Hotfix Phase 1 sau thử live trên OBS thật: tự chọn video mới từ OBS event, giờ local đúng múi giờ; xác nhận nguồn `obs_event` qua DB. Test: backend 55, frontend 30.
 - 2026-11-29: Phase 2 hoàn thành (3 lát Codex: discovery+reader, DB+service+API, frontend). Sửa sau nghiệm thu: drafts root lấy từ `draft_root_path` (giả định `root_path` sai); đường dẫn giữ nguyên hoa/thường (bỏ `normcase`, so khớp không phân biệt hoa thường). Phase 3 chưa bắt đầu; việc đầu tiên là spike CapCut.

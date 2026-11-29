@@ -11,6 +11,9 @@ import type {
   TemplateDiscovery,
   TemplateList,
   TemplateMapping,
+  TemplateSuggestion,
+  TemplateSuggestionList,
+  SuggestionScanResult,
 } from "../types/api";
 
 export type ApiError = Error & { code?: string; detail?: string };
@@ -139,4 +142,31 @@ export function templateCoverUrl(coverUrl: string | null): string | null {
       ? coverUrl
       : API_BASE.replace(/\/api\/v1$/, "") + coverUrl
     : null;
+}
+
+export function getSuggestions(status = "pending"): Promise<TemplateSuggestionList> {
+  return request(`/template-suggestions?status=${encodeURIComponent(status)}`);
+}
+
+export function scanSuggestions(): Promise<SuggestionScanResult> {
+  return request("/template-suggestions/scan", { method: "POST" });
+}
+
+export function acceptSuggestion(
+  id: number,
+  name?: string,
+  setDefault = false,
+): Promise<TemplateSuggestion> {
+  return request(`/template-suggestions/${id}/accept`, {
+    method: "POST",
+    body: JSON.stringify({ name: name ?? null, set_default: setDefault }),
+  });
+}
+
+export function dismissSuggestion(id: number): Promise<TemplateSuggestion> {
+  return request(`/template-suggestions/${id}/dismiss`, { method: "POST" });
+}
+
+export function setDefaultTemplate(id: string): Promise<TemplateDetail> {
+  return request(`/templates/${encodeURIComponent(id)}/default`, { method: "POST" });
 }

@@ -15,6 +15,10 @@ export function resolveSelectedTemplateId(
   const selectable = selectableTemplates(templates);
   if (!selectable.length) return null;
   if (storedId && selectable.some((template) => template.id === storedId)) return storedId;
+  const preferred = selectable.find(
+    (template) => template.is_default && template.status === "ready",
+  );
+  if (preferred) return preferred.id;
   const lastUsed = selectable
     .filter((template) => template.last_used_at)
     .sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""))[0];

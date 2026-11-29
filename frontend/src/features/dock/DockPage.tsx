@@ -9,6 +9,7 @@ import {
 } from "../../services/api";
 import type { ObsStatus, TemplateSummary } from "../../types/api";
 import { RecordingsPanel } from "../recordings/RecordingsPanel";
+import { SuggestionsPanel } from "../templates/SuggestionsPanel";
 import {
   resolveSelectedTemplateId,
   readSelectedTemplateId,
@@ -218,6 +219,8 @@ export function DockPage() {
       </header>
 
       <RecordingsPanel pollInterval={3000} compact />
+
+      <SuggestionsPanel compact />
 
       <section className="template-section" aria-labelledby="template-heading">
         <h2 id="template-heading">Template</h2>

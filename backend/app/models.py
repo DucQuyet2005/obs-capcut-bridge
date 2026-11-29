@@ -82,6 +82,7 @@ class TemplateRecord(Base):
     source_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     follow_latest: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     current_version_id: Mapped[int | None] = mapped_column(
         ForeignKey("template_versions.id", ondelete="SET NULL"), nullable=True
     )
@@ -110,6 +111,53 @@ class TemplateVersionRecord(Base):
     app_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     analysis_json: Mapped[str] = mapped_column(Text, nullable=False)
     mapping_json: Mapped[str] = mapped_column(Text, nullable=False)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    features_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
+
+
+class DraftObservationRecord(Base):
+    """What the draft watcher last saw for a CapCut project (never the project content)."""
+
+    __tablename__ = "draft_observations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    path: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    mtime_ns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    matched_template_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    suggestion_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    analyzed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+class TemplateSuggestionRecord(Base):
+    __tablename__ = "template_suggestions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    draft_path: Mapped[str] = mapped_column(Text, nullable=False)
+    draft_name: Mapped[str] = mapped_column(String(512), nullable=False)
+    member_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    matched_template_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    similarity: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", index=True)
+    summary_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    features_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    result_template_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

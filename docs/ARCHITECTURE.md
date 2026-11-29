@@ -36,7 +36,8 @@ Modular monolith, local-first, một tiến trình FastAPI + SQLite, phục vụ
 | `integrations/media` | ffprobe/OpenCV probe | ✅ Phase 1 |
 | `services/recordings.py`, `services/obs_intake.py` | đăng ký/quét/probe video; glue sự kiện OBS → recording (không tạo job) | ✅ Phase 1 |
 | `integrations/capcut` | `discovery`, `draft_reader` (read-only) ✅ Phase 2; clone/patch draft Phase 3 | một phần |
-| `services/templates.py` | thư viện template, snapshot, version, mapping | ✅ Phase 2 |
+| `services/templates.py` | thư viện template, snapshot, version, mapping generic, mặc định | ✅ Phase 2/2B |
+| `integrations/capcut/fingerprint.py`, `services/template_suggestions.py`, `workers/draft_watcher.py` | inventory/fingerprint, đề xuất Save as Template/phiên bản, watcher polling | ✅ Phase 2B |
 | `services/jobs.py`, `workers/` | tạo job từ Start Editing, runner, worker UI | Phase 3–4 |
 | `frontend/src/features/*` | dock (`/dock`) + trang quản trị | ✅ dock + Recordings (Phase 1); còn lại Phase 2+ |
 

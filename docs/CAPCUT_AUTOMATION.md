@@ -11,6 +11,8 @@ CapCut Desktop là engine edit và render duy nhất. Tool không tự render. *
 Không phụ thuộc một tầng duy nhất; mỗi job ghi tầng đã dùng và lý do fallback.
 
 ## Tầng A — Draft clone (Phase 3)
+Clone chạy theo **mapping generic** của template ([TEMPLATE_MANAGEMENT](TEMPLATE_MANAGEMENT.md)): chỉ thay media chính, cập nhật `variables[]`, retime theo công thức dùng *tốc độ của template*, xử lý `audio[]`; **mọi item khác giữ nguyên** (kể cả hiệu ứng/animation/transition/compound clip chưa được hiểu). Không có hằng số riêng của một loại video trong engine.
+
 Dữ liệu thật (CapCut 4.6.0, draft `new_version 119.0.0`): `draft_content.json` là **JSON thuần không mã hóa**, 15 KB/project mẫu; `canvas 1920×1080`, `fps 30`.
 Các bước (khớp trạng thái job):
 1. `VALIDATING` – video tồn tại/probe được; template `ready`; CapCut chưa mở draft đích; phiên bản định dạng đã kiểm chứng.

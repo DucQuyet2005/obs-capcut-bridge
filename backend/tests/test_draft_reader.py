@@ -38,8 +38,8 @@ def test_fixture_analysis_identifies_video_title_music_and_retime(tmp_path):
     assert roles["main_video"].detail["speed"] == 30
     assert roles["main_video"].detail["source_duration_us"] == 651999990
     assert roles["main_video"].detail["duration_us"] == 21733333
-    assert roles["title_text"].detail["pattern"] == "Day {day}"
-    assert roles["title_text"].detail["day"] == 123
+    assert roles["title_text"].detail["pattern"] == "Day {n}"
+    assert roles["title_text"].detail["n"] == 123
     assert roles["background_music"]
     assert result.canvas == {"width": 1920, "height": 1080, "ratio": "original"}
     assert result.fps == 30

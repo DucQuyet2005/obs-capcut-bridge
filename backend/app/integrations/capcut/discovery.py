@@ -254,3 +254,52 @@ def discover_capcut(config: Settings = settings) -> CapCutDiscovery:
         reason=reason,
         drafts_reason=listing.reason,
     )
+
+
+_PRESET_KINDS = ("Adjust", "Combination", "Text_V2")
+_MAX_PRESET_ITEMS = 200
+
+
+def discover_presets_dir(config: Settings = settings) -> str | None:
+    if config.capcut_presets_dir:
+        return str(Path(config.capcut_presets_dir))
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if not local_app_data:
+        return None
+    return str(Path(local_app_data) / "CapCut" / "User Data" / "Presets")
+
+
+def list_presets(config: Settings = settings) -> dict[str, Any]:
+    """List preset files saved by CapCut (Compound clip -> Save preset). Read-only.
+
+    The on-disk preset format is unverified (no sample exists yet), so entries are
+    reported with format "unknown" and are never parsed.
+    """
+    root = discover_presets_dir(config)
+    if root is None or not Path(root).is_dir():
+        return {"state": "unavailable", "root": root, "items": [], "reason": "presets_dir_missing"}
+    items: list[dict[str, Any]] = []
+    for kind in _PRESET_KINDS:
+        base = Path(root) / kind
+        if not base.is_dir():
+            continue
+        try:
+            files = sorted(path for path in base.rglob("*") if path.is_file())
+        except OSError:
+            continue
+        for path in files[:_MAX_PRESET_ITEMS]:
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            items.append(
+                {
+                    "kind": kind,
+                    "name": path.name,
+                    "path": str(path),
+                    "size_bytes": stat.st_size,
+                    "modified_at": stat.st_mtime,
+                    "format": "unknown",
+                }
+            )
+    return {"state": "available", "root": root, "items": items, "reason": None}

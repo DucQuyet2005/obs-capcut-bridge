@@ -1,13 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { MappingEditor } from "./TemplatesPage";
+import { suggestionHeadline } from "./SuggestionsPanel";
 import { templateStatusClass, templateStatusLabels } from "./status";
 import type { TemplateMapping } from "../../types/api";
 
 const mapping: TemplateMapping = {
   main_video: { replace: true },
-  title: { pattern: "Day {day}", day_source: "auto_increment", keep_other_lines: true },
-  background_music: { policy: "trim" },
+  variables: [
+    {
+      slot_id: null,
+      kind: "counter",
+      pattern: "Episode {n}",
+      source: "auto_increment",
+      keep_other_lines: true,
+    },
+  ],
+  audio: [{ slot_id: null, policy: "trim" }],
   fit_to_template: { policy: "fail" },
   export: { resolution: "1920x1080", fps: 30, output_dir: null },
 };
@@ -21,9 +30,11 @@ describe("template mapping editor", () => {
         error="invalid_mapping: Mapping contains invalid or unknown fields."
       />,
     );
-    expect(html).toContain("Title pattern");
-    expect(html).toContain("Day source");
-    expect(html).toContain("Background music policy");
+    expect(html).toContain("Variable pattern");
+    expect(html).toContain("Episode {n}");
+    expect(html).toContain("Variable source");
+    expect(html).toContain("Audio policy");
+    expect(html).not.toContain("Day source");
     expect(html).toContain("Fit to template");
     expect(html).toContain("Export resolution");
     expect(html).toContain("Export fps");
@@ -40,4 +51,30 @@ it("maps template states to readable badges", () => {
   expect(templateStatusLabels.missing_source).toBe("Missing source");
   expect(templateStatusLabels.needs_materialization).toBe("Needs materialization");
   expect(templateStatusClass("incompatible")).toContain("template-status-incompatible");
+});
+
+it("describes detected styles without implying anything was saved", () => {
+  const base = {
+    id: 1,
+    status: "pending",
+    draft_name: "Project A",
+    draft_path: "C:/Drafts/Project A",
+    matched_template_id: null,
+    matched_template_name: null,
+    similarity: null,
+    cover_url: null,
+    summary: {},
+  } as const;
+  expect(suggestionHeadline({ ...base, kind: "new_style", member_count: 74 })).toBe(
+    "New editing style detected used by 74 projects",
+  );
+  expect(
+    suggestionHeadline({
+      ...base,
+      kind: "new_version",
+      member_count: 1,
+      matched_template_name: "Lesson style",
+      similarity: 0.857,
+    }),
+  ).toBe("Variant of “Lesson style” (86% similar)");
 });
