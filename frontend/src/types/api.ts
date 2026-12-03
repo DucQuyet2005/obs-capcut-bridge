@@ -33,6 +33,19 @@ export type RecordingSummary = {
 };
 
 export type RecordingList = { status: string; items: RecordingSummary[] };
+export type JobDetail = {
+  id: number;
+  status: string;
+  progress: number;
+  message: string | null;
+  source_path: string;
+  template_path: string;
+  output_path: string | null;
+  error: string | null;
+  inputs: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
 export type RecordingScanResult = {
   status: string;
   added: number;
@@ -64,20 +77,35 @@ export type TemplateSlot = {
   role: string;
   confidence: number;
   detail: unknown;
+  material_id?: string | null;
+  segment_id?: string | null;
   [key: string]: unknown;
 };
 export type VariableRule = {
   slot_id: string | null;
+  label?: string | null;
   kind: "counter" | "text" | "filename" | "date";
   pattern: string;
   source: "auto_increment" | "manual" | "filename" | "date" | "keep";
   keep_other_lines: boolean;
+  max_chars?: number | null;
 };
-export type AudioRule = { slot_id: string | null; policy: "trim" | "loop" | "stop" | "keep" };
+export type AudioRule = {
+  slot_id: string | null;
+  policy: "trim" | "loop" | "stop" | "keep";
+  trim_to_video?: boolean;
+  fade_out_us?: number | null;
+};
 export type TemplateMapping = {
-  main_video: { replace: boolean };
+  main_video: {
+    replace: boolean;
+    slot_id?: string | null;
+    use_entire_source?: boolean;
+    speed?: number | null;
+  };
   variables: VariableRule[];
   audio: AudioRule[];
+  duration?: { policy: "follow_source" };
   fit_to_template: { policy: "fail" | "trim" | "speed_adjust" };
   export: { resolution: string; fps: number; output_dir: string | null };
 };
@@ -125,6 +153,7 @@ export type TemplateCandidate = {
   importable: boolean;
   status: TemplateStatus;
   warnings: TemplateWarning[];
+  slots: TemplateSlot[];
   analysis_summary: TemplateSummary["analysis_summary"];
 };
 export type CapCutStatus = {

@@ -14,6 +14,7 @@ import type {
   TemplateSuggestion,
   TemplateSuggestionList,
   SuggestionScanResult,
+  JobDetail,
 } from "../types/api";
 
 export type ApiError = Error & { code?: string; detail?: string };
@@ -64,6 +65,21 @@ export function getRecordings(limit = 50): Promise<RecordingList> {
   return request(`/recordings?limit=${limit}`);
 }
 
+export function startEditing(input: {
+  recording_id: number;
+  template_id: string;
+  template_version: number;
+  text_values: Record<string, string>;
+  idempotency_key: string;
+}): Promise<JobDetail> {
+  const { idempotency_key, ...body } = input;
+  return request("/jobs", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotency_key },
+    body: JSON.stringify(body),
+  });
+}
+
 export function addRecording(path: string): Promise<RecordingSummary> {
   return request("/recordings", { method: "POST", body: JSON.stringify({ path }) });
 }
@@ -107,6 +123,18 @@ export function importTemplate(
       name: name ?? null,
       follow_latest: followLatest,
     }),
+  });
+}
+
+export function captureTemplate(
+  draftPath: string,
+  name: string,
+  mapping: TemplateMapping,
+  setDefault = false,
+): Promise<TemplateDetail> {
+  return request("/templates/capture", {
+    method: "POST",
+    body: JSON.stringify({ draft_path: draftPath, name, mapping, set_default: setDefault }),
   });
 }
 

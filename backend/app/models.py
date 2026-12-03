@@ -19,10 +19,15 @@ from app.database import Base
 
 class JobRecord(Base):
     __tablename__ = "jobs"
+    __table_args__ = (Index("uq_jobs_idempotency_key", "idempotency_key", unique=True),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="QUEUED", index=True)
     source_path: Mapped[str] = mapped_column(Text, nullable=False)
     template_path: Mapped[str] = mapped_column(Text, nullable=False)
+    request_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
     output_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -50,7 +55,9 @@ class RecordingRecord(Base):
     fps: Mapped[float | None] = mapped_column(Float, nullable=True)
     probe_state: Mapped[str] = mapped_column(String(16), nullable=False)
     probe_error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     discovered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
@@ -91,14 +98,18 @@ class TemplateRecord(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC),
-        onupdate=lambda: datetime.now(UTC), nullable=False
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+        nullable=False,
     )
 
 
 class TemplateVersionRecord(Base):
     __tablename__ = "template_versions"
-    __table_args__ = (UniqueConstraint("template_id", "version", name="uq_template_versions_version"),)
+    __table_args__ = (
+        UniqueConstraint("template_id", "version", name="uq_template_versions_version"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     template_id: Mapped[str] = mapped_column(

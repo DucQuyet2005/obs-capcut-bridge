@@ -1,0 +1,6 @@
+$kind: collection
+description: |
+  Local-only API for saving a user-selected CapCut draft as an immutable,
+  reusable template and creating a new editing project from a recording.
+variables:
+  baseUrl: http://127.0.0.1:8765/api/v1

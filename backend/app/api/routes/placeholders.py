@@ -1,12 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_database_session
-from app.api.schemas import JobListResponse, JobSummary
+from app.api.schemas import JobDetail, JobListResponse, JobSummary, StartEditingRequest
 from app.models import JobRecord
+from app.services.jobs import JobInputError, JobService
 
 router = APIRouter()
 
@@ -17,6 +19,40 @@ def jobs(session: Annotated[Session, Depends(get_database_session)]) -> JobListR
     return JobListResponse(
         status="ready", items=[JobSummary.model_validate(record) for record in records]
     )
+
+
+@router.post("/jobs", status_code=201, response_model=JobDetail)
+def start_job(
+    payload: StartEditingRequest,
+    session: Annotated[Session, Depends(get_database_session)],
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
+) -> JobDetail | JSONResponse:
+    try:
+        result = JobService(session).start(
+            payload.recording_id,
+            payload.template_id,
+            payload.template_version,
+            payload.text_values,
+            idempotency_key,
+        )
+        return JobDetail(**result)
+    except JobInputError as error:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": str(error)},
+        )
+
+
+@router.get("/jobs/{job_id}", response_model=JobDetail)
+def get_job(
+    job_id: int, session: Annotated[Session, Depends(get_database_session)]
+) -> JobDetail | JSONResponse:
+    record = session.get(JobRecord, job_id)
+    if record is None:
+        return JSONResponse(
+            status_code=404, content={"code": "job_not_found", "detail": "Job was not found."}
+        )
+    return JobDetail(**JobService._detail(record))
 
 
 @router.get("/exports")

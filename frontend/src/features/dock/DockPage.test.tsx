@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { DockPage, ObsStatusPanel, StartEditingButton } from "./DockPage";
+import { describe, expect, it } from "vitest";
+import { ObsStatusPanel } from "./DockPage";
 import type { ObsStatus } from "../../types/api";
 import type { TemplateSummary } from "../../types/api";
 import { TemplatePicker } from "./DockPage";
@@ -39,27 +39,6 @@ describe("OBS status panel", () => {
     expect(html).toContain(hint);
     expect(html).toContain(state === "connected" ? "Recording" : "Reconnect");
   });
-});
-
-it("renders Start Editing disabled with no click handler or API request", () => {
-  const fetchMock = vi.fn();
-  vi.stubGlobal("fetch", fetchMock);
-  const button = StartEditingButton();
-  expect(button.props.disabled).toBe(true);
-  expect(button.props.onClick).toBeUndefined();
-  button.props.onClick?.();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const html = renderToStaticMarkup(
-    <QueryClientProvider client={client}>
-      <DockPage />
-    </QueryClientProvider>,
-  );
-  expect(html).toContain('disabled=""');
-  expect(html).toContain("Start Editing");
-  expect(html).toContain("Available after Phase 3");
-  expect(fetchMock).not.toHaveBeenCalled();
-  vi.unstubAllGlobals();
-  client.clear();
 });
 
 const template = (overrides: Partial<TemplateSummary>): TemplateSummary => ({

@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from app.integrations.capcut.timeline import TimelineApplyError, apply_mapping
+
+
+class DraftCloneError(ValueError):
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+
+
+def create_editing_draft(
+    *,
+    package_path: Path,
+    drafts_root: Path,
+    job_id: int,
+    recording_path: Path,
+    source_duration_us: int,
+    mapping: dict[str, Any],
+    text_values: dict[str, str],
+    name_prefix: str,
+) -> tuple[Path, str, int]:
+    """Build a new CapCut draft from a saved package without modifying either input."""
+    if not package_path.is_dir() or not (package_path / "draft_content.json").is_file():
+        raise DraftCloneError(
+            "template_package_missing", "The selected template package is incomplete."
+        )
+    if not recording_path.is_file():
+        raise DraftCloneError("recording_missing", "The selected recording is no longer available.")
+    drafts_root.mkdir(parents=True, exist_ok=True)
+    draft_id = str(uuid.uuid4()).upper()
+    draft_name = f"{name_prefix}{job_id}-{draft_id[:8]}"
+    destination = drafts_root / draft_name
+    if destination.exists():
+        raise DraftCloneError(
+            "draft_collision", "A generated CapCut project already uses this name."
+        )
+    staging = Path(tempfile.mkdtemp(prefix=f".occb-job-{job_id}-", dir=drafts_root))
+    try:
+        shutil.copytree(package_path, staging, dirs_exist_ok=True)
+        content_path = staging / "draft_content.json"
+        content = json.loads(content_path.read_text(encoding="utf-8-sig"))
+        try:
+            content, duration_us = apply_mapping(
+                content,
+                mapping,
+                video_path=str(recording_path.resolve()),
+                source_duration_us=source_duration_us,
+                text_values=text_values,
+            )
+        except TimelineApplyError as exc:
+            raise DraftCloneError(exc.code, str(exc)) from exc
+        content["id"] = draft_id
+        content["name"] = draft_name
+        content["path"] = str(destination)
+        content["update_time"] = int(datetime.now(UTC).timestamp() * 1_000_000)
+        content_path.write_text(
+            json.dumps(content, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        )
+
+        meta_path = staging / "draft_meta_info.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8-sig")) if meta_path.is_file() else {}
+        meta.update(
+            {
+                "draft_id": draft_id,
+                "draft_name": draft_name,
+                "draft_fold_path": str(destination),
+                "draft_cover": str(destination / "draft_cover.jpg"),
+                "draft_root_path": str(drafts_root.resolve()),
+                "tm_duration": duration_us,
+                "tm_draft_modified": int(datetime.now(UTC).timestamp() * 1_000_000),
+            }
+        )
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(staging, destination)
+        return destination, draft_id, duration_us
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise

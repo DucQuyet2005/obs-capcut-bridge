@@ -34,7 +34,8 @@ def _copy_draft(tmp_path: Path) -> Path:
 def _tree_hash(path: Path) -> dict[str, str]:
     return {
         item.relative_to(path).as_posix(): hashlib.sha256(item.read_bytes()).hexdigest()
-        for item in sorted(path.rglob("*")) if item.is_file()
+        for item in sorted(path.rglob("*"))
+        if item.is_file()
     }
 
 
@@ -55,15 +56,17 @@ def test_import_refresh_mapping_delete_never_changes_source_and_versions_are_kep
     original_snapshot = Path(service.versions(template.id)[0].snapshot_path) / "draft_content.json"
     original_snapshot_content = original_snapshot.read_bytes()
     (source / "draft_content.json").write_text(
-        (source / "draft_content.json").read_text(encoding="utf-8").replace('"fps": 30', '"fps": 60'),
+        (source / "draft_content.json")
+        .read_text(encoding="utf-8")
+        .replace('"fps": 30', '"fps": 60'),
         encoding="utf-8",
     )
     changed_hash = _tree_hash(source)
     updated = service.refresh(template.id)
     assert _tree_hash(source) == changed_hash
-    assert len(service.versions(template.id)) == 2
+    assert len(service.versions(template.id)) == 3
     assert original_snapshot.read_bytes() == original_snapshot_content
-    assert service.version(updated.current_version_id).version == 2
+    assert service.version(updated.current_version_id).version == 3
 
     service.delete(template.id)
     assert _tree_hash(source) == changed_hash
@@ -72,7 +75,9 @@ def test_import_refresh_mapping_delete_never_changes_source_and_versions_are_kep
     assert session.scalar(select(func.count()).select_from(JobRecord)) == 0
 
 
-def test_refresh_missing_source_and_mapping_unknown_key_rejected(session: Session, tmp_path: Path) -> None:
+def test_refresh_missing_source_and_mapping_unknown_key_rejected(
+    session: Session, tmp_path: Path
+) -> None:
     source = _copy_draft(tmp_path)
     service = TemplateService(session)
     template = service.import_draft(source)
@@ -132,7 +137,11 @@ def test_follow_latest_moves_to_newest_non_generated_folder_and_discovery_flags_
 
 @pytest.mark.parametrize(
     ("kind", "code"),
-    [("missing_content", "draft_content_missing"), ("traversal", "invalid_draft_path"), ("file", "draft_not_directory")],
+    [
+        ("missing_content", "draft_content_missing"),
+        ("traversal", "invalid_draft_path"),
+        ("file", "draft_not_directory"),
+    ],
 )
 def test_invalid_source_paths_have_stable_codes(
     session: Session, tmp_path: Path, kind: str, code: str

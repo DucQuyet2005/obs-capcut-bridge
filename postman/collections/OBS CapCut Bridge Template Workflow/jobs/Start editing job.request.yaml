@@ -1,0 +1,31 @@
+$kind: http-request
+description: |
+  Start Editing is the only operation in this workflow that creates a job.
+  Stop Recording, template capture, preview, and template selection do not
+  create jobs. The job pins the current immutable template version and the
+  submitted text values.
+url: "{{baseUrl}}/jobs"
+method: POST
+headers:
+  - key: Idempotency-Key
+    value: 0eda613d-f0f6-5f7b-34da-f1bbc50909c8
+    disabled: false
+    description: (Required) A client-generated UUID reused only for retries of this request.
+  - key: Content-Type
+    value: application/json
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "recording_id": 42,
+      "template_id": "553e4567-e89b-42d3-a456-426614174000",
+      "template_version": 1,
+      "text_values": {
+        "material-title": "Listening practice"
+      }
+    }
+settings: {}
+examples: ./.resources/Start editing job.resources/examples
+order: 1000

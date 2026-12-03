@@ -1,0 +1,49 @@
+$kind: http-request
+description: |
+  Called only after the user explicitly selects a CapCut draft and confirms
+  the replaceable video, text slots, and music policy. The source draft is
+  read-only. The operation copies the draft and supported local assets into
+  a new Bridge template version.
+url: "{{baseUrl}}/templates/capture"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "draft_path": "C:/Users/example/Videos/CapCut Drafts/Lesson 1",
+      "name": "English lesson",
+      "set_default": true,
+      "mapping": {
+        "main_video": {
+          "slot_id": "segment-video-main",
+          "use_entire_source": true,
+          "speed": 30
+        },
+        "variables": [
+          {
+            "slot_id": "material-title",
+            "label": "Lesson title",
+            "source": "manual",
+            "keep_other_lines": true,
+            "max_chars": 40
+          }
+        ],
+        "audio": [
+          {
+            "slot_id": "material-music",
+            "policy": "loop",
+            "trim_to_video": true,
+            "fade_out_us": 300000
+          }
+        ],
+        "duration": {
+          "policy": "follow_source"
+        }
+      }
+    }
+settings: {}
+examples: ./.resources/Save a selected CapCut draft as a reusable template version.resources/examples
+order: 1000

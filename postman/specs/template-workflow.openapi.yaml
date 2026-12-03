@@ -1,0 +1,378 @@
+openapi: 3.0.3
+info:
+  title: OBS CapCut Bridge Template Workflow
+  version: 0.1.0
+  description: |
+    Local-only API for saving a user-selected CapCut draft as an immutable,
+    reusable template and creating a new editing project from a recording.
+servers:
+  - url: http://127.0.0.1:8765/api/v1
+tags:
+  - name: templates
+  - name: jobs
+paths:
+  /templates/capture:
+    post:
+      tags: [templates]
+      operationId: captureTemplate
+      summary: Save a selected CapCut draft as a reusable template version
+      description: |
+        Called only after the user explicitly selects a CapCut draft and confirms
+        the replaceable video, text slots, and music policy. The source draft is
+        read-only. The operation copies the draft and supported local assets into
+        a new Bridge template version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateCaptureRequest'
+            examples:
+              englishLesson:
+                value:
+                  draft_path: C:/Users/example/Videos/CapCut Drafts/Lesson 1
+                  name: English lesson
+                  set_default: true
+                  mapping:
+                    main_video:
+                      slot_id: segment-video-main
+                      use_entire_source: true
+                      speed: 30
+                    variables:
+                      - slot_id: material-title
+                        label: Lesson title
+                        source: manual
+                        keep_other_lines: true
+                        max_chars: 40
+                    audio:
+                      - slot_id: material-music
+                        policy: loop
+                        trim_to_video: true
+                        fade_out_us: 300000
+                    duration:
+                      policy: follow_source
+      responses:
+        '201':
+          description: Template saved as an immutable version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateDetail'
+        '409':
+          description: Source changed during capture or an incompatible template version exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Draft, mapping, or one of its required assets is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /templates/{templateId}/mapping:
+    put:
+      tags: [templates]
+      operationId: createTemplateMappingVersion
+      summary: Save changed mapping as a new template version
+      description: |
+        Mapping changes never edit a version already used by an editing job.
+        The response points at the newly created current version.
+      parameters:
+        - $ref: '#/components/parameters/TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateMapping'
+      responses:
+        '200':
+          description: New version created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateDetail'
+        '404':
+          description: Template not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Mapping is invalid for the selected template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /jobs:
+    post:
+      tags: [jobs]
+      operationId: startEditing
+      summary: Start editing job
+      description: |
+        Start Editing is the only operation in this workflow that creates a job.
+        Stop Recording, template capture, preview, and template selection do not
+        create jobs. The job pins the current immutable template version and the
+        submitted text values.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: A client-generated UUID reused only for retries of this request.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartEditingRequest'
+            examples:
+              lesson:
+                value:
+                  recording_id: 42
+                  template_id: 553e4567-e89b-42d3-a456-426614174000
+                  template_version: 1
+                  text_values:
+                    material-title: Listening practice
+      responses:
+        '201':
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+        '409':
+          description: Idempotency conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid inputs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /jobs/{jobId}:
+    get:
+      tags: [jobs]
+      operationId: getEditingJob
+      summary: Read job state, progress, and pinned inputs
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  parameters:
+    TemplateId:
+      in: path
+      name: templateId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobId:
+      in: path
+      name: jobId
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    TemplateCaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [draft_path, name, mapping]
+      properties:
+        draft_path:
+          type: string
+          minLength: 1
+          description: Absolute path to the project explicitly selected by the user.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        set_default:
+          type: boolean
+          default: false
+        mapping:
+          $ref: '#/components/schemas/TemplateMapping'
+    TemplateMapping:
+      type: object
+      additionalProperties: false
+      required: [main_video, variables, audio, duration]
+      properties:
+        main_video:
+          type: object
+          additionalProperties: false
+          required: [slot_id, use_entire_source]
+          properties:
+            slot_id:
+              type: string
+              minLength: 1
+            use_entire_source:
+              type: boolean
+              enum: [true]
+            speed:
+              type: number
+              minimum: 0
+              exclusiveMinimum: true
+        variables:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [slot_id, label, source, keep_other_lines]
+            properties:
+              slot_id:
+                type: string
+                minLength: 1
+              label:
+                type: string
+                minLength: 1
+                maxLength: 80
+              source:
+                type: string
+                enum: [manual, keep]
+              keep_other_lines:
+                type: boolean
+              max_chars:
+                type: integer
+                minimum: 1
+                maximum: 500
+        audio:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [slot_id, policy, trim_to_video]
+            properties:
+              slot_id:
+                type: string
+                minLength: 1
+              policy:
+                type: string
+                enum: [trim, loop, stop]
+              trim_to_video:
+                type: boolean
+              fade_out_us:
+                type: integer
+                minimum: 0
+        duration:
+          type: object
+          additionalProperties: false
+          required: [policy]
+          properties:
+            policy:
+              type: string
+              enum: [follow_source]
+    StartEditingRequest:
+      type: object
+      additionalProperties: false
+      required: [recording_id, template_id, template_version, text_values]
+      properties:
+        recording_id:
+          type: integer
+          minimum: 1
+        template_id:
+          type: string
+          format: uuid
+        template_version:
+          type: integer
+          minimum: 1
+        text_values:
+          type: object
+          additionalProperties:
+            type: string
+    JobDetail:
+      type: object
+      required: [id, status, recording_id, template_id, template_version, text_values, progress, created_at]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [QUEUED, VALIDATING, CLONING_TEMPLATE, REPLACING_MEDIA, UPDATING_TIMELINE, WAITING_FOR_USER, OPENING_CAPCUT, EDITING, EXPORTING, VERIFYING_OUTPUT, COMPLETED, FAILED, CANCELLED]
+        recording_id:
+          type: integer
+        template_id:
+          type: string
+          format: uuid
+        template_version:
+          type: integer
+        text_values:
+          type: object
+          additionalProperties:
+            type: string
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        message:
+          type: string
+        output_path:
+          type: string
+          nullable: true
+        error:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+            detail:
+              type: string
+            retryable:
+              type: boolean
+        created_at:
+          type: string
+          format: date-time
+    TemplateDetail:
+      type: object
+      required: [id, name, status, version, mapping, warnings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [needs_setup, ready, needs_mapping, incompatible, missing_asset, missing_source]
+        version:
+          type: integer
+        mapping:
+          $ref: '#/components/schemas/TemplateMapping'
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              detail:
+                type: string
+        cover_url:
+          type: string
+          nullable: true
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+        detail:
+          type: string

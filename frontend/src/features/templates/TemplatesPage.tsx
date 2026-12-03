@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   deleteTemplate,
+  captureTemplate,
   discoverTemplates,
   getCapCutStatus,
   getTemplate,
@@ -13,7 +14,7 @@ import {
   updateTemplateMapping,
   type ApiError,
 } from "../../services/api";
-import type { AudioRule, TemplateMapping, VariableRule } from "../../types/api";
+import type { AudioRule, TemplateCandidate, TemplateMapping, VariableRule } from "../../types/api";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 import { templateStatusClass, templateStatusLabels } from "./status";
 
@@ -224,6 +225,12 @@ export function TemplatesPage() {
   });
   const [mappingError, setMappingError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [captureCandidate, setCaptureCandidate] = useState<TemplateCandidate | null>(null);
+  const [captureName, setCaptureName] = useState("");
+  const [captureLabels, setCaptureLabels] = useState<Record<string, string>>({});
+  const [captureMusicPolicy, setCaptureMusicPolicy] = useState<AudioRule["policy"]>("trim");
+  const [captureDefault, setCaptureDefault] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
   const mapping = useMutation({
     mutationFn: (value: TemplateMapping) => updateTemplateMapping(selectedId!, value),
     onSuccess: async () => {
@@ -267,6 +274,29 @@ export function TemplatesPage() {
       setSelectedId(item.id);
     },
     onError: (error: Error) => setActionError(errorText(error)),
+  });
+  const capture = useMutation({
+    mutationFn: ({
+      candidate,
+      name,
+      mapping,
+      setDefault,
+    }: {
+      candidate: TemplateCandidate;
+      name: string;
+      mapping: TemplateMapping;
+      setDefault: boolean;
+    }) => captureTemplate(candidate.path, name, mapping, setDefault),
+    onSuccess: async (item) => {
+      setCaptureError(null);
+      setCaptureCandidate(null);
+      setSelectedId(item.id);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["templates"] }),
+        client.invalidateQueries({ queryKey: ["template", item.id] }),
+      ]);
+    },
+    onError: (error: Error) => setCaptureError(errorText(error)),
   });
 
   function confirmDelete(id: string, name: string) {
@@ -442,6 +472,28 @@ export function TemplatesPage() {
                 {!item.importable && (
                   <p className="inline-warning">Empty project; cannot be imported.</p>
                 )}
+                {item.importable && (
+                  <button
+                    type="button"
+                    disabled={capture.isPending}
+                    onClick={() => {
+                      const textSlots = item.slots.filter((slot) => slot.role === "title_text");
+                      setCaptureCandidate(item);
+                      setCaptureName(item.name);
+                      setCaptureLabels(
+                        Object.fromEntries(
+                          textSlots.map((slot, index) => [
+                            slot.material_id ?? `slot-${index}`,
+                            index === 0 ? "Lesson text" : `Text ${index + 1}`,
+                          ]),
+                        ),
+                      );
+                      setCaptureError(null);
+                    }}
+                  >
+                    Save as reusable template
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -456,6 +508,139 @@ export function TemplatesPage() {
             </article>
           ))}
         </div>
+        {captureCandidate && (
+          <form
+            className="template-mapping"
+            aria-label="Save reusable template"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const video = captureCandidate.slots.find((slot) => slot.role === "main_video");
+              if (!video?.material_id) {
+                setCaptureError("The selected project has no identifiable main video slot.");
+                return;
+              }
+              const videoDetail = (video.detail ?? {}) as { speed?: number | null };
+              const audioRules: AudioRule[] = captureCandidate.slots
+                .filter(
+                  (slot) => slot.role === "background_music" || slot.role === "original_audio",
+                )
+                .flatMap((slot) =>
+                  slot.material_id
+                    ? [
+                        {
+                          slot_id: slot.material_id,
+                          policy: slot.role === "background_music" ? captureMusicPolicy : "keep",
+                          trim_to_video: slot.role === "background_music",
+                        },
+                      ]
+                    : [],
+                );
+              const mapping: TemplateMapping = {
+                main_video: {
+                  replace: true,
+                  slot_id: video.material_id,
+                  use_entire_source: true,
+                  speed: videoDetail.speed ?? null,
+                },
+                variables: captureCandidate.slots
+                  .filter((slot) => slot.role === "title_text" && slot.material_id)
+                  .map((slot, index) => ({
+                    slot_id: slot.material_id!,
+                    label: captureLabels[slot.material_id!] || `Text ${index + 1}`,
+                    kind: "text",
+                    pattern: "{text}",
+                    source: "manual",
+                    keep_other_lines: true,
+                    max_chars: 80,
+                  })),
+                audio: audioRules,
+                duration: { policy: "follow_source" },
+                fit_to_template: { policy: "trim" },
+                export: { resolution: "1920x1080", fps: 30, output_dir: null },
+              };
+              capture.mutate({
+                candidate: captureCandidate,
+                name: captureName.trim(),
+                mapping,
+                setDefault: captureDefault,
+              });
+            }}
+          >
+            <h3>Save “{captureCandidate.name}” as a reusable template</h3>
+            <label>
+              Template name
+              <input
+                required
+                maxLength={512}
+                value={captureName}
+                onChange={(event) => setCaptureName(event.target.value)}
+              />
+            </label>
+            <p className="muted">
+              The whole new video will replace the sample video. The saved project is a copy.
+            </p>
+            {captureCandidate.slots
+              .filter((slot) => slot.role === "title_text" && slot.material_id)
+              .map((slot, index) => (
+                <label key={slot.material_id}>
+                  Text field {index + 1} label
+                  <input
+                    required
+                    value={captureLabels[slot.material_id!] ?? ""}
+                    onChange={(event) =>
+                      setCaptureLabels({
+                        ...captureLabels,
+                        [slot.material_id!]: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            {captureCandidate.slots.some((slot) => slot.role === "background_music") && (
+              <label>
+                Background music when the new video is longer
+                <select
+                  value={captureMusicPolicy}
+                  onChange={(event) =>
+                    setCaptureMusicPolicy(event.target.value as AudioRule["policy"])
+                  }
+                >
+                  <option value="trim">Use once and end with the music</option>
+                  <option value="loop">Loop the music until the video ends</option>
+                  <option value="stop">Stop music when it ends</option>
+                </select>
+              </label>
+            )}
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={captureDefault}
+                onChange={(event) => setCaptureDefault(event.target.checked)}
+              />
+              Use as default template
+            </label>
+            {captureError && (
+              <p className="inline-error" role="alert">
+                {captureError}
+              </p>
+            )}
+            <div className="action-row">
+              <button type="submit" disabled={capture.isPending || !captureName.trim()}>
+                {capture.isPending ? "Saving copy…" : "Save template"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCaptureCandidate(null)}
+                disabled={capture.isPending}
+              >
+                Cancel
+              </button>
+            </div>
+            <p className="inline-warning">
+              Apply/render compatibility has not been verified on a CapCut clone yet.
+            </p>
+          </form>
+        )}
         <button
           type="button"
           className="latest-import"

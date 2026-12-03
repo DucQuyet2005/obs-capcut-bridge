@@ -64,31 +64,49 @@ def test_set_default_switches_and_dismiss_hides(tmp_path, monkeypatch) -> None:
         assert first["is_default"] is True
         second_dir = tmp_path / "Other"
         shutil.copytree(tmp_path / "Alpha", second_dir)
-        second = client.post("/api/v1/templates/import", json={"draft_path": str(second_dir)}).json()
+        second = client.post(
+            "/api/v1/templates/import", json={"draft_path": str(second_dir)}
+        ).json()
         assert second["is_default"] is False
         flipped = client.post(f"/api/v1/templates/{second['id']}/default").json()
         assert flipped["is_default"] is True
-        listing = {item["id"]: item["is_default"] for item in client.get("/api/v1/templates").json()["items"]}
+        listing = {
+            item["id"]: item["is_default"]
+            for item in client.get("/api/v1/templates").json()["items"]
+        }
         assert listing == {first["id"]: False, second["id"]: True}
         assert client.post("/api/v1/templates/nope/default").status_code == 404
 
 
-def test_legacy_mapping_is_upgraded_and_summary_has_no_hardcoded_policy(tmp_path, monkeypatch) -> None:
+def test_legacy_mapping_is_upgraded_and_summary_has_no_hardcoded_policy(
+    tmp_path, monkeypatch
+) -> None:
     _draft(tmp_path, "Alpha")
     _use_root(monkeypatch, tmp_path)
     with TestClient(app) as client:
-        created = client.post("/api/v1/templates/import", json={"draft_path": str(tmp_path / "Alpha")}).json()
+        created = client.post(
+            "/api/v1/templates/import", json={"draft_path": str(tmp_path / "Alpha")}
+        ).json()
         detail = client.get(f"/api/v1/templates/{created['id']}").json()
         mapping = detail["mapping"]
         assert mapping["variables"][0]["kind"] == "counter"
         assert mapping["variables"][0]["pattern"].endswith("{n}")
         assert mapping["audio"][0]["policy"] == "trim"
-        legacy = {"title": {"pattern": "Day {day}", "day_source": "manual"}, "background_music": {"policy": "loop"}}
+        legacy = {
+            "title": {"pattern": "Day {day}", "day_source": "manual"},
+            "background_music": {"policy": "loop"},
+        }
         saved = client.put(f"/api/v1/templates/{created['id']}/mapping", json=legacy)
         body = saved.json()
         assert saved.status_code == 200, body
         assert body["mapping"]["variables"][0] == {
-            "slot_id": None, "kind": "counter", "pattern": "Day {n}", "source": "manual", "keep_other_lines": True
+            "slot_id": None,
+            "label": None,
+            "kind": "counter",
+            "pattern": "Day {n}",
+            "source": "manual",
+            "keep_other_lines": True,
+            "max_chars": None,
         }
         assert body["analysis_summary"]["music_policy"] == "loop"
 
@@ -108,7 +126,9 @@ def test_presets_are_listed_without_being_parsed(tmp_path, monkeypatch) -> None:
 
 def test_watcher_scans_survives_errors_and_can_be_disabled(tmp_path) -> None:
     _draft(tmp_path, "Alpha")
-    config = Settings(capcut_drafts_root=str(tmp_path), draft_stable_seconds=0, draft_watch_seconds=0.05)
+    config = Settings(
+        capcut_drafts_root=str(tmp_path), draft_stable_seconds=0, draft_watch_seconds=0.05
+    )
     watcher = DraftWatcher(config)
     watcher.start()
     deadline = time.time() + 5

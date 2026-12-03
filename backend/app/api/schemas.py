@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 
 def ensure_utc(value: datetime) -> datetime:
@@ -119,6 +119,36 @@ class TemplateImportRequest(BaseModel):
     draft_path: str = ""
     name: str | None = None
     follow_latest: bool = False
+
+
+class TemplateCaptureRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft_path: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=512)
+    set_default: bool = False
+    mapping: dict[str, Any]
+
+
+class StartEditingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recording_id: int = Field(gt=0)
+    template_id: str = Field(min_length=1)
+    template_version: int = Field(ge=1)
+    text_values: dict[str, str]
+
+
+class JobDetail(BaseModel):
+    id: int
+    status: str
+    recording_id: int
+    template_id: str
+    template_version: int
+    text_values: dict[str, str]
+    progress: int
+    message: str | None
+    output_path: str | None
+    error: dict[str, Any] | None
+    created_at: UtcDateTime
 
 
 class TemplateMappingRequest(BaseModel):

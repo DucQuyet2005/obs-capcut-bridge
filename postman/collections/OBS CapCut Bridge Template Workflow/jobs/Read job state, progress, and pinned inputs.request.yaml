@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/jobs/:jobId"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: jobId
+    value: "5401"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/Read job state, progress, and pinned inputs.resources/examples
+order: 2000

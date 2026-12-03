@@ -3,8 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLatestTemplate,
   getObsStatus,
+  getRecordings,
+  getTemplate,
   getTemplates,
   reconnectObs,
+  startEditing,
   templateCoverUrl,
 } from "../../services/api";
 import type { ObsStatus, TemplateSummary } from "../../types/api";
@@ -62,14 +65,6 @@ export function ObsStatusPanel({
   );
 }
 
-export function StartEditingButton() {
-  return (
-    <button type="button" disabled title="Available after Phase 3">
-      Start Editing
-    </button>
-  );
-}
-
 export function TemplatePicker({
   templates,
   loading = false,
@@ -83,6 +78,31 @@ export function TemplatePicker({
   const selectedId = resolveSelectedTemplateId(templates, storedId);
   const available = useMemo(() => selectableTemplates(templates), [templates]);
   const selected = available.find((template) => template.id === selectedId) ?? null;
+  const queryClient = useQueryClient();
+  const recordingsQuery = useQuery({ queryKey: ["recordings"], queryFn: () => getRecordings() });
+  const detailQuery = useQuery({
+    queryKey: ["templates", selectedId],
+    queryFn: () => getTemplate(selectedId ?? ""),
+    enabled: Boolean(selectedId),
+  });
+  const [textValues, setTextValues] = useState<Record<string, string>>({});
+  const [jobResult, setJobResult] = useState<import("../../types/api").JobDetail | null>(null);
+  const [recordingId, setRecordingId] = useState<number | null>(null);
+  const startMutation = useMutation({
+    mutationFn: startEditing,
+    onSuccess: async (job) => {
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      setJobResult(job);
+    },
+  });
+  const readyRecordings = (recordingsQuery.data?.items ?? []).filter(
+    (recording) => recording.status === "READY" && recording.duration_ms,
+  );
+  const chosenRecordingId = readyRecordings.some((item) => item.id === recordingId)
+    ? recordingId
+    : (readyRecordings[0]?.id ?? null);
+  const textRules =
+    detailQuery.data?.mapping.variables.filter((rule) => rule.source !== "keep") ?? [];
   const latestQuery = useQuery({
     queryKey: ["templates", "latest"],
     queryFn: getLatestTemplate,
@@ -160,8 +180,74 @@ export function TemplatePicker({
           )}
         </>
       )}
-      <StartEditingButton />
-      <small>Available after Phase 3</small>
+      {selected && selected.kind !== "captured_template" && (
+        <p className="inline-warning">
+          Save this project as a reusable template before applying it to a recording.
+        </p>
+      )}
+      {selected && selected.kind === "captured_template" && detailQuery.data && (
+        <div className="dock-editing-form">
+          <label htmlFor="dock-recording-select">Recording</label>
+          <select
+            id="dock-recording-select"
+            value={chosenRecordingId ?? ""}
+            onChange={(event) => setRecordingId(Number(event.target.value))}
+          >
+            {readyRecordings.map((recording) => (
+              <option key={recording.id} value={recording.id}>
+                {recording.file_name}
+              </option>
+            ))}
+          </select>
+          {textRules.map((rule, index) => (
+            <label key={rule.slot_id ?? index}>
+              {rule.label ?? `Text ${index + 1}`}
+              <input
+                value={textValues[rule.slot_id ?? ""] ?? ""}
+                maxLength={rule.max_chars ?? undefined}
+                onChange={(event) =>
+                  setTextValues((current) => ({
+                    ...current,
+                    [rule.slot_id ?? ""]: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          ))}
+          <button
+            type="button"
+            disabled={!chosenRecordingId || startMutation.isPending}
+            onClick={() => {
+              if (!chosenRecordingId || !detailQuery.data) return;
+              const values = Object.fromEntries(
+                textRules.map((rule) => [rule.slot_id ?? "", textValues[rule.slot_id ?? ""] ?? ""]),
+              );
+              startMutation.mutate({
+                recording_id: chosenRecordingId,
+                template_id: detailQuery.data.id,
+                template_version: detailQuery.data.version,
+                text_values: values,
+                idempotency_key: crypto.randomUUID(),
+              });
+            }}
+          >
+            {startMutation.isPending ? "Preparing CapCut project…" : "Start Editing"}
+          </button>
+          {readyRecordings.length === 0 && (
+            <p className="muted">No ready recording with a measured duration.</p>
+          )}
+          {startMutation.isError && (
+            <p className="inline-error" role="alert">
+              {startMutation.error.message}
+            </p>
+          )}
+          {jobResult && (
+            <p className="inline-warning" role="status">
+              {jobResult.message} {jobResult.output_path && `Project: ${jobResult.output_path}`}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

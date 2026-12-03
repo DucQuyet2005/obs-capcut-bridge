@@ -1,0 +1,60 @@
+$kind: http-request
+description: |
+  Mapping changes never edit a version already used by an editing job.
+  The response points at the newly created current version.
+url: "{{baseUrl}}/templates/:templateId/mapping"
+method: PUT
+headers:
+  Content-Type: application/json
+  Accept: application/json
+pathVariables:
+  - key: templateId
+    value: 0eda613d-f0f6-5f7b-34da-f1bbc50909c8
+    disabled: false
+    description: "(Required) "
+body:
+  type: json
+  content: |-
+    {
+      "main_video": {
+        "slot_id": "string",
+        "use_entire_source": true,
+        "speed": 9984.84284398146
+      },
+      "variables": [
+        {
+          "slot_id": "string",
+          "label": "string",
+          "source": "manual",
+          "keep_other_lines": true,
+          "max_chars": 366
+        },
+        {
+          "slot_id": "string",
+          "label": "string",
+          "source": "manual",
+          "keep_other_lines": false,
+          "max_chars": 67
+        }
+      ],
+      "audio": [
+        {
+          "slot_id": "string",
+          "policy": "trim",
+          "trim_to_video": true,
+          "fade_out_us": 157
+        },
+        {
+          "slot_id": "string",
+          "policy": "stop",
+          "trim_to_video": true,
+          "fade_out_us": 5478
+        }
+      ],
+      "duration": {
+        "policy": "follow_source"
+      }
+    }
+settings: {}
+examples: ./.resources/Save changed mapping as a new template version.resources/examples
+order: 2000
