@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,10 +28,11 @@ def jobs(session: Annotated[Session, Depends(get_database_session)]) -> JobListR
 
 
 @router.post("/jobs", status_code=201, response_model=JobDetail)
-def start_job(
+async def start_job(
     payload: StartEditingRequest,
     session: Annotated[Session, Depends(get_database_session)],
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
+    request: Request,
 ) -> JobDetail | JSONResponse:
     try:
         result = JobService(session).start(
@@ -41,6 +42,8 @@ def start_job(
             payload.text_values,
             idempotency_key,
         )
+        if result["status"] == "QUEUED":
+            await request.app.state.capcut_worker.enqueue(result["id"])
         return JobDetail(**result)
     except JobInputError as error:
         return JSONResponse(
@@ -69,6 +72,38 @@ def verify_job_output(
 ) -> JobDetail | JSONResponse:
     try:
         return JobDetail(**JobService(session).verify_output(job_id, payload.output_path))
+    except JobInputError as error:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": str(error)},
+        )
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobDetail)
+def cancel_job(
+    job_id: int, session: Annotated[Session, Depends(get_database_session)]
+) -> JobDetail | JSONResponse:
+    try:
+        return JobDetail(**JobService(session).cancel(job_id))
+    except JobInputError as error:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": str(error)},
+        )
+
+
+@router.post("/jobs/{job_id}/retry", response_model=JobDetail)
+async def retry_job(
+    job_id: int,
+    session: Annotated[Session, Depends(get_database_session)],
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
+    request: Request,
+) -> JobDetail | JSONResponse:
+    try:
+        result = JobService(session).retry(job_id, idempotency_key)
+        if result["status"] == "QUEUED":
+            await request.app.state.capcut_worker.enqueue(result["id"])
+        return JobDetail(**result)
     except JobInputError as error:
         return JSONResponse(
             status_code=error.status_code,

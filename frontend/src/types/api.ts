@@ -36,16 +36,18 @@ export type RecordingList = { status: string; items: RecordingSummary[] };
 export type JobDetail = {
   id: number;
   status: string;
+  recording_id: number;
+  template_id: string;
+  template_version: number;
+  text_values: Record<string, string>;
   progress: number;
   message: string | null;
-  source_path: string;
-  template_path: string;
   draft_path: string | null;
+  candidate_path: string | null;
   output_path: string | null;
-  error: string | null;
-  inputs: Record<string, unknown>;
+  cancel_requested: boolean;
+  error: { code: string; detail: string; retryable: boolean } | null;
   created_at: string;
-  updated_at: string;
 };
 export type RecordingScanResult = {
   status: string;

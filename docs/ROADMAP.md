@@ -10,7 +10,7 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 | 2 | Template Library (read-only) | Phát hiện/import project CapCut, phân tích, mapping, preview | 1 (dock/UI), 0 | ✅ [plan](plans/phase-02-template-library.md) |
 | 2B | Dynamic Template Management | Template generic (không hardcode loại video): inventory, fingerprint, phát hiện chủ động, đề xuất Save as Template/phiên bản, mặc định | 2 | ✅ [plan](plans/phase-02b-dynamic-template-management.md) |
 | 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2B | 🟡 Một phần — template capture, timeline clone, Start Editing cơ bản; chờ nghiệm thu CapCut thật (xem [plan 2C/3](plans/phase-02c-03-active-template-english-learning.md)) |
-| 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | 🟡 P4.1 đã làm: tách draft/output path, verify MP4 thủ công qua API; UI automation chưa bật ([plan](plans/phase-04-capcut-ui-export.md)) |
+| 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | 🟡 Đã triển khai worker/UIA fail-closed, verify, cancel/retry, recovery và fallback; automated tests + kiểm chứng live CapCut chưa chạy ([plan](plans/phase-04-capcut-ui-export.md)) |
 | 5 | Job UX & Library | Lịch sử, video đã xuất, mở video/thư mục/project, tiến trình hoàn chỉnh | 3–4 | ⬜ |
 | 6 | Đóng gói & triển khai | PyInstaller, tự khởi động, cài dock, doctor | 1–5 | ⬜ |
 | 7 | TikTok Studio (tùy chọn) | Đăng bài, hẹn giờ | 4–5 | ⬜ |
@@ -49,9 +49,9 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Điều kiện hoàn thành**: draft clone xuất hiện trong Home CapCut và mở/xuất được thủ công; thời lượng đúng công thức; template gốc/video gốc không đổi (hash).
 
 ## Phase 4 — UI Automation + Export
-- **Trạng thái (2026-12-05): 🟡 P4.1 đã triển khai.** `jobs.draft_path` giữ thư mục CapCut; `output_path` chỉ có MP4 được xác minh. `POST /jobs/{id}/verify-output` kiểm tra MP4 bằng ffprobe và chỉ chuyển `COMPLETED` khi có video+audio và duration khớp draft trong ±1 giây. Migration chuyển giá trị draft cũ khỏi `output_path`.
-- **Điều tra UI**: CapCut 4.6.0.37651808da1 có cây QML accessibility nghèo; project cards có thể nhận biết nhưng chưa có cách ổn định để nhắm nút Export và trường cấu hình. Chưa tự động thao tác UI; không dùng tọa độ mù.
-- **Còn lại**: P4.2 kiểm chứng UIA/driver theo phiên bản · P4.3 worker một luồng mở đúng clone, export theo cấu hình, timeout và gọi verifier · P4.4 Cancel/Retry/recovery. Chi tiết tại [plan Phase 4](plans/phase-04-capcut-ui-export.md).
+- **Trạng thái (2026-12-05): 🟡 Code Phase 4 và kiểm tra chất lượng đã xong; test chức năng + kiểm chứng live chưa chạy.** Backend Ruff, frontend format/lint/typecheck/build, OpenAPI syntax lint và Postman collection lint đạt. `draft_path` giữ project; `candidate_path` giữ MP4 chưa xác minh; `output_path` chỉ có MP4 đã xác minh. Worker tuần tự mở/export qua named UIA controls theo profile, kiểm tra stream/duration/resolution/FPS, hỗ trợ cancel/retry/recovery và fallback thủ công.
+- **Điều tra UI**: CapCut 4.6.0.37651808da1 có cây QML accessibility nghèo. Driver đã dùng named controls và dừng khi thiếu/không duy nhất; các selector/profile cần nghiệm thu live. Không dùng tọa độ mù.
+- **Còn lại**: automated tests và thử live CapCut với recording ngắn/dài; selector UIA có thể cần hiệu chỉnh theo evidence; xác nhận cancel/retry/recovery và source/template immutability. Governance lint cần Postman login nếu muốn chạy. Chi tiết tại [plan Phase 4](plans/phase-04-capcut-ui-export.md).
 - **Điều kiện hoàn thành**: một job end-to-end ra MP4 đã verify trên CapCut thật; lỗi UI → `WAITING_FOR_USER`, không treo; Cancel/Retry/recovery không sửa nguồn hoặc template.
 
 ## Phase 5 — Job UX & Library

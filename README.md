@@ -22,8 +22,7 @@ Ràng buộc nghiệp vụ cố định: **Stop Recording không bao giờ tự 
 ## Trạng thái hiện tại
 
 Xem bảng tiến độ tại [docs/ROADMAP.md](docs/ROADMAP.md) (nguồn sự thật duy nhất về tiến độ).
-Tóm tắt: Phase 0 (scaffold) xong; Phase 1 (nhận video từ OBS + dock) code hoàn thành, còn kiểm chứng live Stop Recording với OBS WebSocket bật; Phase 2 (Template Library) là bước kế tiếp.
-Chưa có: template, automation CapCut, export. Không có tính năng nào được coi là xong nếu chưa chạy thật.
+Tóm tắt: Phase 0–2B đã hoàn thành; Phase 3 tạo draft từ template; Phase 4 có worker CapCut tuần tự, UIA fail-closed, fallback export thủ công, xác minh MP4, cancel/retry và khôi phục job sau restart. Kiểm thử tự động và nghiệm thu live CapCut Phase 4 chưa chạy; theo dõi tại [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Bộ tài liệu (đọc theo thứ tự)
 

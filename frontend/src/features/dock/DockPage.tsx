@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLatestTemplate,
+  getJob,
   getObsStatus,
   getRecordings,
   getTemplate,
   getTemplates,
   reconnectObs,
+  cancelJob,
+  retryJob,
   startEditing,
+  verifyJobOutput,
   templateCoverUrl,
 } from "../../services/api";
 import type { ObsStatus, TemplateSummary } from "../../types/api";
@@ -87,12 +91,47 @@ export function TemplatePicker({
   });
   const [textValues, setTextValues] = useState<Record<string, string>>({});
   const [jobResult, setJobResult] = useState<import("../../types/api").JobDetail | null>(null);
+  const [manualOutputPath, setManualOutputPath] = useState("");
   const [recordingId, setRecordingId] = useState<number | null>(null);
   const startMutation = useMutation({
     mutationFn: startEditing,
     onSuccess: async (job) => {
       await queryClient.invalidateQueries({ queryKey: ["jobs"] });
       setJobResult(job);
+      queryClient.setQueryData(["jobs", job.id], job);
+    },
+  });
+  const jobQuery = useQuery({
+    queryKey: ["jobs", jobResult?.id],
+    queryFn: () => getJob(jobResult!.id),
+    enabled: Boolean(jobResult?.id),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status && ["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_USER"].includes(status)
+        ? false
+        : 1000;
+    },
+  });
+  const currentJob = jobQuery.data ?? jobResult;
+  const verifyMutation = useMutation({
+    mutationFn: () => verifyJobOutput(currentJob!.id, manualOutputPath),
+    onSuccess: (job) => {
+      setJobResult(job);
+      queryClient.setQueryData(["jobs", job.id], job);
+    },
+  });
+  const cancelMutation = useMutation({
+    mutationFn: () => cancelJob(currentJob!.id),
+    onSuccess: (job) => {
+      setJobResult(job);
+      queryClient.setQueryData(["jobs", job.id], job);
+    },
+  });
+  const retryMutation = useMutation({
+    mutationFn: () => retryJob(currentJob!.id),
+    onSuccess: (job) => {
+      setJobResult(job);
+      queryClient.setQueryData(["jobs", job.id], job);
     },
   });
   const readyRecordings = (recordingsQuery.data?.items ?? []).filter(
@@ -116,6 +155,9 @@ export function TemplatePicker({
       setStoredId(selectedId);
     }
   }, [selectedId, storedId]);
+  useEffect(() => {
+    setManualOutputPath(currentJob?.candidate_path ?? "");
+  }, [currentJob?.id, currentJob?.candidate_path]);
   function choose(id: string) {
     storeSelectedTemplateId(id);
     setStoredId(id);
@@ -246,10 +288,54 @@ export function TemplatePicker({
               {startMutation.error.message}
             </p>
           )}
-          {jobResult && (
+          {currentJob && (
             <p className="inline-warning" role="status">
-              {jobResult.message} {jobResult.draft_path && `Project: ${jobResult.draft_path}`}
-              {jobResult.output_path && ` Export: ${jobResult.output_path}`}
+              {currentJob.status} · {currentJob.progress}% · {currentJob.message}{" "}
+              {currentJob.draft_path && `Project: ${currentJob.draft_path}`}{" "}
+              {currentJob.output_path && `Export: ${currentJob.output_path}`}
+            </p>
+          )}
+          {currentJob?.status === "WAITING_FOR_USER" && (
+            <div>
+              <label htmlFor="dock-job-export-path">Exported MP4 path</label>
+              <input
+                id="dock-job-export-path"
+                value={manualOutputPath}
+                onChange={(event) => setManualOutputPath(event.target.value)}
+                placeholder="C:\\Videos\\Exports\\Lesson.mp4"
+              />
+              <button
+                type="button"
+                disabled={!manualOutputPath && !currentJob.candidate_path}
+                onClick={() => verifyMutation.mutate()}
+              >
+                Verify export
+              </button>
+            </div>
+          )}
+          {currentJob && !["COMPLETED", "FAILED", "CANCELLED"].includes(currentJob.status) && (
+            <button
+              type="button"
+              disabled={currentJob.cancel_requested || cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate()}
+            >
+              {currentJob.cancel_requested ? "Cancellation requested…" : "Cancel job"}
+            </button>
+          )}
+          {currentJob && ["FAILED", "CANCELLED"].includes(currentJob.status) && (
+            <button
+              type="button"
+              disabled={retryMutation.isPending}
+              onClick={() => retryMutation.mutate()}
+            >
+              Retry with a new CapCut draft
+            </button>
+          )}
+          {(verifyMutation.isError || cancelMutation.isError || retryMutation.isError) && (
+            <p className="inline-error" role="alert">
+              {verifyMutation.error?.message ??
+                cancelMutation.error?.message ??
+                retryMutation.error?.message}
             </p>
           )}
         </div>

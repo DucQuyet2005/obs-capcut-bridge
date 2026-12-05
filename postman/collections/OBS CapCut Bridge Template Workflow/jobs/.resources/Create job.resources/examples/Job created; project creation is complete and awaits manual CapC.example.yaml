@@ -1,0 +1,51 @@
+$kind: http-example
+name: Job created; project creation is complete and awaits manual CapCut review
+request:
+  url: "{{baseUrl}}/jobs"
+  method: POST
+  headers:
+    - key: Idempotency-Key
+      value: 42b76eec-bde1-5cfb-9d10-e61b3f8128b8
+      disabled: false
+      description: (Required) A client-generated UUID reused only for retries of this request.
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "recording_id": 42,
+        "template_id": "553e4567-e89b-42d3-a456-426614174000",
+        "template_version": 1,
+        "text_values": {
+          "material-title": "Listening practice"
+        }
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 498,
+        "status": "FAILED",
+        "recording_id": 6957,
+        "template_id": "9790e95e-e1d2-8cc1-38ce-f7bea398a13b",
+        "template_version": 526,
+        "text_values": {
+          "key_0": "string"
+        },
+        "progress": 38,
+        "created_at": "1973-01-09T09:48:07.318Z",
+        "message": "string",
+        "output_path": "string",
+        "error": {
+          "code": "string",
+          "detail": "string",
+          "retryable": true
+        }
+      }
+order: 1000

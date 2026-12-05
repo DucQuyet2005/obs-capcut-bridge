@@ -148,7 +148,9 @@ class JobDetail(BaseModel):
     progress: int
     message: str | None
     draft_path: str | None
+    candidate_path: str | None
     output_path: str | None
+    cancel_requested: bool
     error: dict[str, Any] | None
     created_at: UtcDateTime
 

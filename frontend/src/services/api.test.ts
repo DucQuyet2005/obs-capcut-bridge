@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   discoverTemplates,
+  cancelJob,
   getHealth,
+  getJob,
   getTemplates,
   importTemplate,
+  retryJob,
   resolveApiBaseUrl,
   updateTemplateMapping,
+  verifyJobOutput,
 } from "./api";
 
 describe("API base URL", () => {
@@ -83,6 +87,34 @@ describe("template API client", () => {
     await expect(updateTemplateMapping("abc", {} as never)).rejects.toMatchObject({
       code: "invalid_mapping",
       detail: "Mapping contains invalid fields.",
+    });
+  });
+});
+
+describe("job API client", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("uses the job lifecycle endpoints and sends a fresh retry key", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ id: 9, status: "WAITING_FOR_USER" }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getJob(9);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/jobs/9");
+    await verifyJobOutput(9, "C:/Exports/lesson.mp4");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/jobs/9/verify-output");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({
+      output_path: "C:/Exports/lesson.mp4",
+    });
+    await cancelJob(9);
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/jobs/9/cancel");
+    await retryJob(9);
+    expect(fetchMock.mock.calls[3][0]).toBe("/api/v1/jobs/9/retry");
+    expect(fetchMock.mock.calls[3][1]).toMatchObject({
+      headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/i) },
     });
   });
 });

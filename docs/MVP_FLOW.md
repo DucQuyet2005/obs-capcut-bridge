@@ -18,7 +18,7 @@ Máy trạng thái job (`backend/app/domain/jobs.py`):
 
 | Trạng thái | Ý nghĩa | Phase |
 |---|---|---|
-| QUEUED | Job được tạo bởi Start Editing | 3 |
+| QUEUED | Draft đã clone; chờ worker CapCut tuần tự | 3–4 |
 | VALIDATING | Kiểm tra video, template, CapCut/phiên bản | 3 |
 | CLONING_TEMPLATE | Sao chép draft template sang draft mới | 3 |
 | REPLACING_MEDIA | Thay media chính, cập nhật metadata | 3 |
@@ -31,10 +31,10 @@ Máy trạng thái job (`backend/app/domain/jobs.py`):
 | WAITING_FOR_USER | Bàn giao thủ công (mở project, tự export) hoặc cần xác nhận | 3–4 |
 | FAILED / CANCELLED | Lỗi / người dùng hủy; có Retry tạo job mới từ cùng đầu vào | 3–4 |
 
-Phase 3 kết thúc ở "draft sẵn sàng" (`WAITING_FOR_USER`). Hiện người dùng mở draft trong CapCut và export thủ công; sau đó `POST /jobs/{id}/verify-output` xác minh MP4. `draft_path` là project CapCut, `output_path` chỉ là file MP4 đã xác minh. Tự động mở/export và UI Cancel/Retry chưa triển khai; xem [Phase 4 plan](plans/phase-04-capcut-ui-export.md).
+Worker Phase 4 thử mở đúng clone và export bằng UIA trên phiên bản/control được nhận diện. Nếu không đạt điều kiện an toàn, job chuyển sang `WAITING_FOR_USER`; người dùng export thủ công và gửi MP4 qua dock để verify. `draft_path` là project CapCut, `candidate_path` là file export tạm/chưa xác minh, `output_path` chỉ là MP4 đã xác minh. Test và live CapCut validation còn lại; xem [Phase 4 plan](plans/phase-04-capcut-ui-export.md).
 
 ## 4. Giai đoạn "Hoàn thành"
 Lịch sử job, danh sách video đã xuất; mở video / thư mục / project CapCut; (sau này) đăng TikTok.
 
 ## 5. Trạng thái triển khai
-Xem [ROADMAP.md](ROADMAP.md). Phase 4 đã có kiểm tra MP4 thủ công qua API; worker UI CapCut thật chưa triển khai.
+Xem [ROADMAP.md](ROADMAP.md). Phase 4 code được triển khai; automated/live CapCut validation chưa chạy.

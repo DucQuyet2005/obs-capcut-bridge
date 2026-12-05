@@ -80,6 +80,28 @@ export function startEditing(input: {
   });
 }
 
+export function getJob(jobId: number): Promise<JobDetail> {
+  return request(`/jobs/${jobId}`);
+}
+
+export function verifyJobOutput(jobId: number, output_path: string): Promise<JobDetail> {
+  return request(`/jobs/${jobId}/verify-output`, {
+    method: "POST",
+    body: JSON.stringify({ output_path }),
+  });
+}
+
+export function cancelJob(jobId: number): Promise<JobDetail> {
+  return request(`/jobs/${jobId}/cancel`, { method: "POST" });
+}
+
+export function retryJob(jobId: number): Promise<JobDetail> {
+  return request(`/jobs/${jobId}/retry`, {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
 export function addRecording(path: string): Promise<RecordingSummary> {
   return request("/recordings", { method: "POST", body: JSON.stringify({ path }) });
 }

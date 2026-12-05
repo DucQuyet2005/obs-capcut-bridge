@@ -1,12 +1,12 @@
 # Tự động hóa CapCut
 
-CapCut Desktop là engine edit và render duy nhất. Tool không tự render. Phase 4 đang làm một phần; xem [kế hoạch Phase 4](plans/phase-04-capcut-ui-export.md). Hiện job tạo draft riêng và có API xác minh MP4 export thủ công bằng ffprobe. Tự động mở/export trong CapCut chưa được bật.
+CapCut Desktop là engine edit và render duy nhất. Tool không tự render. Phase 4 đã có worker tuần tự và UIA driver fail-closed; xem [kế hoạch Phase 4](plans/phase-04-capcut-ui-export.md). Driver chỉ tiếp tục nếu nhận diện chính xác project và các control export bằng tên UI Automation. Phiên bản/control hiện chưa được nghiệm thu live; khi thiếu sẽ đưa job về fallback export thủ công.
 
 ## Ba tầng, kết hợp theo từng template
 | Tầng | Cơ chế | Dùng khi | Độ tin cậy |
 |---|---|---|---|
 | A. Draft clone | Sao chép thư mục draft + patch JSON (media, thời lượng, text) | `draft_project` có cấu trúc đã phân tích | Cao, tất định, không cần UI |
-| B. UI automation | `pywinauto` (UIA) + `pyautogui`/phím tắt để mở project và Export | cần export tự động | Trung bình, nhạy phiên bản UI |
+| B. UI automation | `pywinauto` UIA theo tên control, không dùng tọa độ | các control đúng phiên bản được UIA nhận diện | Chưa nghiệm thu live; thiếu control thì fallback |
 | C. Bàn giao thủ công | `WAITING_FOR_USER`: mở project sẵn sàng, người dùng export; tool phát hiện file và verify | A hoặc B thất bại/không hỗ trợ | Luôn khả dụng |
 Không phụ thuộc một tầng duy nhất; mỗi job ghi tầng đã dùng và lý do fallback.
 
@@ -29,10 +29,14 @@ Ghi an toàn: ghi ra file tạm rồi đổi tên nguyên tử; giữ nguyên `d
 - Mở project từ Home theo tên, bấm Export, đặt thư mục/tên/độ phân giải theo cấu hình, chờ hoàn tất, đóng hộp thoại.
 - **Một worker duy nhất** (`SerializedCapCutWorker`, khóa dùng chung) serialize mọi thao tác UI; không chạy nhiều job UI song song.
 - CapCut dựng UI tùy biến; cây UIA có thể nghèo → spike: thử UIA trước, nếu không đủ thì phím tắt (Export) + nhận diện ảnh + phát hiện hoàn tất bằng file output (kích thước ổn định, ffprobe). Gắn **phiên bản UI đã kiểm chứng**; phiên bản khác → tầng C.
-- Phát hiện kết quả không dựa vào ảnh chụp mà dựa vào file MP4 thật xuất hiện/ổn định + verify.
+- Job được xếp qua một worker duy nhất; UI work chạy ngoài event loop và khóa toàn process.
+- Driver giữ nguyên project khác đang mở, nhắm đúng project clone theo tên, cấu hình folder/tên/resolution/FPS qua control có tên. Timeout/phiên bản/control mơ hồ trả mã lỗi và fallback.
+- Phát hiện kết quả dựa vào file MP4 thật xuất hiện ổn định + verify, không dựa vào việc dialog đóng hay progress bar đạt 100%.
 
 ## Verify output (`VERIFYING_OUTPUT`)
-`POST /jobs/{id}/verify-output` nhận đường dẫn MP4 người dùng vừa export. Hiện kiểm tra file tồn tại/không rỗng, có video+audio stream, và duration ≈ thời lượng draft (`draft_meta_info.json.tm_duration`, ± 1 s). Chỉ khi kiểm tra qua mới điền `output_path` và `COMPLETED`; thư mục project nằm riêng ở `draft_path`. Độ phân giải/FPS và thời gian file ổn định sẽ được bổ sung khi P4.2/P4.3 nối cấu hình export thật.
+`POST /jobs/{id}/verify-output` nhận đường dẫn MP4 người dùng vừa export. Kiểm tra file tồn tại/không rỗng, có video+audio stream, duration ≈ thời lượng draft (`draft_meta_info.json.tm_duration`, ± 1 s), và resolution/FPS khớp mapping template đã ghim khi cấu hình có giá trị. Chỉ khi kiểm tra qua mới điền `output_path` và `COMPLETED`; thư mục project nằm riêng ở `draft_path`. Worker tự động cũng dùng cùng verifier sau khi file ổn định.
+
+`POST /jobs/{id}/cancel` hủy ngay `QUEUED`/`WAITING_FOR_USER`; khi UI/export đang chạy, lưu yêu cầu và worker thực hiện ở checkpoint an toàn. CapCut không bị kill giữa lúc ghi file. Draft và candidate được giữ. `POST /jobs/{id}/retry` chỉ nhận job `FAILED`/`CANCELLED`, tái sử dụng recording/template version/text đã ghim nhưng tạo job và draft mới; caller phải gửi `Idempotency-Key` mới. Khi app khởi động lại, job đang dở chuyển sang `WAITING_FOR_USER`, không treo spinner hay báo hoàn tất.
 
 ## Xử lý lỗi
 Mỗi bước có timeout; lỗi → `FAILED` kèm `error` có mã (`template_incompatible`, `capcut_not_found`, `export_timeout`, …); Cancel dừng an toàn (không kill CapCut khi đang ghi draft); Retry tạo job mới cùng đầu vào + draft mới (không ghi chồng). Template không hỗ trợ → thông báo rõ + đề xuất tầng C.

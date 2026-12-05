@@ -184,8 +184,9 @@ paths:
       description: |
         Used while automated CapCut export is unavailable. The user exports the
         generated draft in CapCut, then submits the MP4 path. The job completes
-        only when ffprobe confirms video and audio streams and the duration is
-        within one second of the generated draft. A rejected file leaves the job
+        only when ffprobe confirms video and audio streams, duration within one
+        second of the generated draft, and configured resolution/frame rate when
+        available. A rejected file leaves the job
         waiting for the user to select another export.
       parameters:
         - $ref: '#/components/parameters/JobId'
@@ -226,6 +227,86 @@ paths:
                 $ref: '#/components/schemas/Error'
         '422':
           description: The selected MP4 could not be verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /jobs/{jobId}/cancel:
+    post:
+      tags: [jobs]
+      operationId: cancelEditingJob
+      summary: Cancel a queued or user-waiting job
+      description: |
+        Cancels queued/user-waiting jobs immediately. For active UI/export jobs,
+        records a cancellation request that is honored at the next safe checkpoint;
+        the worker does not kill CapCut during an export. The draft and any
+        candidate file are preserved.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Job cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+        '404':
+          description: Job was not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Job is in a terminal or verification state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /jobs/{jobId}/retry:
+    post:
+      tags: [jobs]
+      operationId: retryEditingJob
+      summary: Retry a failed or cancelled job
+      description: |
+        Creates a new job and a new CapCut draft from the original pinned
+        recording, template version, and text values. The caller must provide a
+        new idempotency key for this retry operation.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: New key reused only when retrying this same request.
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        '200':
+          description: New retry job created (or returned for an idempotent replay)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+        '404':
+          description: Original job was not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Job is not retryable or the inputs cannot be recovered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Pinned recording/template inputs are no longer valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: CapCut draft location is unavailable
           content:
             application/json:
               schema:
@@ -354,7 +435,7 @@ components:
             type: string
     JobDetail:
       type: object
-      required: [id, status, recording_id, template_id, template_version, text_values, progress, created_at]
+      required: [id, status, recording_id, template_id, template_version, text_values, progress, cancel_requested, created_at]
       properties:
         id:
           type: integer
@@ -381,9 +462,14 @@ components:
         draft_path:
           type: string
           nullable: true
+        candidate_path:
+          type: string
+          nullable: true
         output_path:
           type: string
           nullable: true
+        cancel_requested:
+          type: boolean
         error:
           type: object
           nullable: true

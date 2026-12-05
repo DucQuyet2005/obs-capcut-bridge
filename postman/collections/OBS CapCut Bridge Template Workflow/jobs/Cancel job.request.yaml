@@ -1,0 +1,25 @@
+$kind: http-request
+name: Cancel job
+description: Cancel a queued or user-waiting job. The generated CapCut draft is preserved.
+url: "{{baseUrl}}/jobs/:jobId/cancel"
+method: POST
+headers:
+  - key: Accept
+    value: application/json
+pathVariables:
+  - key: jobId
+    value: "5401"
+    disabled: false
+    description: Job that is queued or waiting for user action.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("cancellation is recorded and draft is preserved", function () {
+        pm.response.to.have.status(200);
+        const job = pm.response.json();
+        pm.expect(job.status === "CANCELLED" || job.cancel_requested).to.eql(true);
+        pm.expect(job.draft_path).to.be.a("string");
+      });
+settings: {}
+order: 4000

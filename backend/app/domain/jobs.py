@@ -18,7 +18,12 @@ class JobStatus(StrEnum):
 
 
 _TRANSITIONS = {
-    JobStatus.QUEUED: {JobStatus.VALIDATING, JobStatus.CANCELLED},
+    JobStatus.QUEUED: {
+        JobStatus.VALIDATING,
+        JobStatus.OPENING_CAPCUT,
+        JobStatus.WAITING_FOR_USER,
+        JobStatus.CANCELLED,
+    },
     JobStatus.VALIDATING: {
         JobStatus.CLONING_TEMPLATE,
         JobStatus.FAILED,
@@ -40,8 +45,17 @@ _TRANSITIONS = {
         JobStatus.CANCELLED,
         JobStatus.WAITING_FOR_USER,
     },
-    JobStatus.EXPORTING: {JobStatus.VERIFYING_OUTPUT, JobStatus.FAILED, JobStatus.CANCELLED},
-    JobStatus.VERIFYING_OUTPUT: {JobStatus.COMPLETED, JobStatus.FAILED},
+    JobStatus.EXPORTING: {
+        JobStatus.VERIFYING_OUTPUT,
+        JobStatus.FAILED,
+        JobStatus.CANCELLED,
+        JobStatus.WAITING_FOR_USER,
+    },
+    JobStatus.VERIFYING_OUTPUT: {
+        JobStatus.COMPLETED,
+        JobStatus.FAILED,
+        JobStatus.WAITING_FOR_USER,
+    },
     JobStatus.WAITING_FOR_USER: {
         JobStatus.EDITING,
         JobStatus.VERIFYING_OUTPUT,

@@ -77,7 +77,8 @@ def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> 
                     "variables": [
                         {"slot_id": "text-1", "source": "manual"},
                         {"slot_id": "text-keep", "source": "keep"},
-                    ]
+                    ],
+                    "export": {"resolution": "1920x1080", "fps": 30},
                 }
             ),
         )
@@ -90,7 +91,7 @@ def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> 
         first = service.start(recording.id, template.id, 1, {"text-1": "Lesson 24"}, "retry-key")
         again = service.start(recording.id, template.id, 1, {"text-1": "Lesson 24"}, "retry-key")
         assert first["id"] == again["id"]
-        assert first["status"] == "WAITING_FOR_USER"
+        assert first["status"] == "QUEUED"
         assert first["template_version"] == 1
         assert first["text_values"] == {"text-1": "Lesson 24"}
         assert len(created) == 1
@@ -183,3 +184,95 @@ def test_invalid_output_keeps_job_waiting_for_user(tmp_path, monkeypatch) -> Non
     assert response.json()["code"] == "export_duration_mismatch"
     assert state["status"] == "WAITING_FOR_USER"
     assert state["output_path"] is None
+
+
+def test_source_recording_cannot_be_submitted_as_export(tmp_path) -> None:
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    source = tmp_path / "lesson.mp4"
+    source.write_bytes(b"source")
+    (draft / "draft_meta_info.json").write_text(json.dumps({"tm_duration": 16_400_000}))
+    now = datetime.now(UTC)
+    with SessionLocal() as session:
+        record = JobRecord(
+            status="WAITING_FOR_USER",
+            source_path=str(source),
+            template_path=str(tmp_path / "template"),
+            draft_path=str(draft),
+            request_json=json.dumps(
+                {"recording_id": 1, "template_id": "template", "template_version": 1}
+            ),
+            idempotency_key="source-output-conflict",
+            progress=90,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(record)
+        session.commit()
+        job_id = record.id
+
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/jobs/{job_id}/verify-output", json={"output_path": str(source)}
+        )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "export_is_source_recording"
+
+
+def test_cancel_preserves_draft_and_retry_uses_new_job_key(monkeypatch) -> None:
+    now = datetime.now(UTC)
+    draft = "C:/CapCut/generated/draft"
+    with SessionLocal() as session:
+        record = JobRecord(
+            status="WAITING_FOR_USER",
+            source_path="source.mkv",
+            template_path="template",
+            draft_path=draft,
+            request_json=json.dumps(
+                {
+                    "recording_id": 7,
+                    "template_id": "template-id",
+                    "template_version": 2,
+                    "text_values": {"title": "Lesson 8"},
+                }
+            ),
+            idempotency_key="cancel-retry-original",
+            progress=100,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(record)
+        session.commit()
+        job_id = record.id
+
+        cancelled = JobService(session).cancel(job_id)
+
+        assert cancelled["status"] == "CANCELLED"
+        assert cancelled["draft_path"] == draft
+
+        captured: dict[str, object] = {}
+
+        def start(
+            _self, recording_id, template_id, template_version, text_values, idempotency_key
+        ):
+            captured.update(
+                recording_id=recording_id,
+                template_id=template_id,
+                template_version=template_version,
+                text_values=text_values,
+                idempotency_key=idempotency_key,
+            )
+            return {"id": job_id + 1, "status": "WAITING_FOR_USER"}
+
+        monkeypatch.setattr(JobService, "start", start)
+        retried = JobService(session).retry(job_id, "cancel-retry-new")
+
+        assert retried["id"] == job_id + 1
+        assert captured == {
+            "recording_id": 7,
+            "template_id": "template-id",
+            "template_version": 2,
+            "text_values": {"title": "Lesson 8"},
+            "idempotency_key": "cancel-retry-new",
+        }

@@ -14,6 +14,7 @@ from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging
 from app.integrations.obs.websocket_gateway import ObsWebSocketGateway
 from app.services.obs_intake import register_obs_recording
+from app.workers.capcut_worker import CapCutJobQueue
 from app.workers.draft_watcher import DraftWatcher
 
 obs_gateway = ObsWebSocketGateway(settings, register_obs_recording)
@@ -26,12 +27,16 @@ async def lifespan(application: FastAPI):
     command.upgrade(Config("alembic.ini"), "head")
     application.state.obs_gateway = obs_gateway
     application.state.draft_watcher = draft_watcher
+    capcut_worker = CapCutJobQueue(settings)
+    application.state.capcut_worker = capcut_worker
     draft_watcher.start()
     if settings.obs_enabled:
         obs_gateway.start()
+    await capcut_worker.start()
     try:
         yield
     finally:
+        await capcut_worker.stop()
         draft_watcher.stop()
         if settings.obs_enabled:
             obs_gateway.stop()

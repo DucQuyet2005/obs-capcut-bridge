@@ -42,7 +42,9 @@ class JobService:
             "progress": record.progress,
             "message": record.message,
             "draft_path": record.draft_path,
+            "candidate_path": record.candidate_path,
             "output_path": record.output_path,
+            "cancel_requested": record.cancel_requested,
             "error": {"code": record.error, "detail": record.message, "retryable": True}
             if record.error
             else None,
@@ -169,11 +171,12 @@ class JobService:
                 display_name=display_name,
             )
             register_draft(draft_path, draft_id, duration_us, display_name)
-            record.status = JobStatus.WAITING_FOR_USER.value
-            record.progress = 100
+            record.status = JobStatus.QUEUED.value
+            record.progress = 30
             record.draft_path = str(draft_path)
+            record.candidate_path = None
             record.output_path = None
-            record.message = "CapCut project created. Open it in CapCut and review before exporting. Compatibility is not yet verified."
+            record.message = "Draft created. Waiting for the serialized CapCut export worker."
             template.last_used_at = now
             self.session.commit()
         except (DraftCloneError, CatalogError, JobInputError) as exc:
@@ -200,18 +203,38 @@ class JobService:
         self.session.refresh(record)
         return self._detail(record)
 
-    def verify_output(self, job_id: int, output_path: str) -> dict[str, Any]:
+    def verify_output(
+        self, job_id: int, output_path: str, *, automatic: bool = False
+    ) -> dict[str, Any]:
         record = self.session.get(JobRecord, job_id)
         if record is None:
             raise JobInputError("job_not_found", "Job was not found.", 404)
-        if record.status != JobStatus.WAITING_FOR_USER.value:
+        allowed_states = (
+            {JobStatus.EXPORTING.value, JobStatus.VERIFYING_OUTPUT.value}
+            if automatic
+            else {JobStatus.WAITING_FOR_USER.value}
+        )
+        if record.status not in allowed_states:
             raise JobInputError(
                 "job_not_waiting_for_export",
-                "Only a job waiting for manual export can verify an output file.",
+                "This job is not in a state that can verify an output file.",
                 409,
             )
         if not record.draft_path or not Path(record.draft_path).is_dir():
             raise JobInputError("draft_unavailable", "The generated CapCut draft is unavailable.", 409)
+        candidate = Path(output_path).expanduser().resolve()
+        if candidate == Path(record.source_path).expanduser().resolve():
+            raise JobInputError(
+                "export_is_source_recording", "The source recording cannot be used as an export.", 422
+            )
+        if candidate.is_relative_to(Path(record.template_path).expanduser().resolve()):
+            raise JobInputError(
+                "export_inside_template", "The saved template folder cannot be used for exports.", 422
+            )
+        if candidate.is_relative_to(Path(record.draft_path).expanduser().resolve()):
+            raise JobInputError(
+                "export_inside_draft", "The generated draft folder cannot be used for exports.", 422
+            )
         try:
             meta = json.loads(
                 (Path(record.draft_path) / "draft_meta_info.json").read_text(encoding="utf-8-sig")
@@ -224,16 +247,45 @@ class JobService:
                 "draft_duration_unavailable", "The generated draft duration could not be read.", 409
             ) from exc
 
-        record.status = transition(
-            JobStatus(record.status), JobStatus.VERIFYING_OUTPUT
-        ).value
+        if record.status != JobStatus.VERIFYING_OUTPUT.value:
+            record.status = transition(
+                JobStatus(record.status), JobStatus.VERIFYING_OUTPUT
+            ).value
         record.progress = 95
         record.message = "Checking the exported MP4 with ffprobe."
         record.error = None
+        record.candidate_path = str(candidate)
         self.session.commit()
         try:
-            metadata = verify_export(output_path, target_duration_ms=target_duration_ms)
-        except ExportVerificationError as exc:
+            inputs = json.loads(record.request_json or "{}")
+            version = self.session.scalar(
+                select(TemplateVersionRecord).where(
+                    TemplateVersionRecord.template_id == inputs.get("template_id"),
+                    TemplateVersionRecord.version == inputs.get("template_version"),
+                )
+            )
+            mapping = json.loads(version.mapping_json) if version else {}
+            if not isinstance(mapping, dict):
+                raise TypeError("template mapping must be an object")
+            export = mapping.get("export", {})
+            if not isinstance(export, dict):
+                raise TypeError("template export mapping must be an object")
+            resolution = str(export.get("resolution", "")).lower().split("x", maxsplit=1)
+            expected_width = int(resolution[0]) if len(resolution) == 2 else None
+            expected_height = int(resolution[1]) if len(resolution) == 2 else None
+            expected_fps = float(export["fps"]) if export.get("fps") else None
+            metadata = verify_export(
+                output_path,
+                target_duration_ms=target_duration_ms,
+                expected_width=expected_width,
+                expected_height=expected_height,
+                expected_fps=expected_fps,
+            )
+        except (ExportVerificationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            if not isinstance(exc, ExportVerificationError):
+                exc = ExportVerificationError(
+                    "template_export_config_invalid", "Template export settings are invalid."
+                )
             record.status = JobStatus.WAITING_FOR_USER.value
             record.progress = 90
             record.error = exc.code
@@ -245,7 +297,8 @@ class JobService:
             JobStatus(record.status), JobStatus.COMPLETED, output_verified=True
         ).value
         record.progress = 100
-        record.output_path = str(Path(output_path).expanduser().resolve())
+        record.output_path = str(candidate)
+        record.candidate_path = record.output_path
         record.error = None
         record.message = (
             f"Export verified: {metadata['width']}x{metadata['height']}, "
@@ -254,3 +307,88 @@ class JobService:
         self.session.commit()
         self.session.refresh(record)
         return self._detail(record)
+
+    def update_worker_state(
+        self,
+        job_id: int,
+        target: JobStatus,
+        *,
+        progress: int,
+        message: str,
+        error: str | None = None,
+        candidate_path: str | None = None,
+    ) -> dict[str, Any]:
+        record = self.session.get(JobRecord, job_id)
+        if record is None:
+            raise JobInputError("job_not_found", "Job was not found.", 404)
+        if record.cancel_requested and target is not JobStatus.CANCELLED:
+            raise JobInputError("job_cancel_requested", "Cancellation was requested.", 409)
+        record.status = transition(JobStatus(record.status), target).value
+        record.progress = progress
+        record.message = message
+        record.error = error
+        if candidate_path is not None:
+            record.candidate_path = candidate_path
+        self.session.commit()
+        self.session.refresh(record)
+        return self._detail(record)
+
+    def cancel(self, job_id: int) -> dict[str, Any]:
+        record = self.session.get(JobRecord, job_id)
+        if record is None:
+            raise JobInputError("job_not_found", "Job was not found.", 404)
+        if record.cancel_requested:
+            return self._detail(record)
+        if record.status in {
+            JobStatus.OPENING_CAPCUT.value,
+            JobStatus.EDITING.value,
+            JobStatus.EXPORTING.value,
+        }:
+            record.cancel_requested = True
+            record.message = "Cancellation requested; waiting for the next safe CapCut checkpoint."
+            self.session.commit()
+            self.session.refresh(record)
+            return self._detail(record)
+        if record.status not in {JobStatus.QUEUED.value, JobStatus.WAITING_FOR_USER.value}:
+            raise JobInputError(
+                "job_not_cancellable",
+                "Only queued jobs or jobs waiting for the user can be cancelled safely.",
+                409,
+            )
+        record.status = transition(JobStatus(record.status), JobStatus.CANCELLED).value
+        record.cancel_requested = True
+        record.message = "Job cancelled. Its generated CapCut project was preserved."
+        record.error = None
+        self.session.commit()
+        self.session.refresh(record)
+        return self._detail(record)
+
+    def retry(self, job_id: int, idempotency_key: str) -> dict[str, Any]:
+        record = self.session.get(JobRecord, job_id)
+        if record is None:
+            raise JobInputError("job_not_found", "Job was not found.", 404)
+        if record.status not in {JobStatus.FAILED.value, JobStatus.CANCELLED.value}:
+            raise JobInputError(
+                "job_not_retryable",
+                "Cancel a waiting job first; only failed or cancelled jobs can be retried.",
+                409,
+            )
+        try:
+            inputs = json.loads(record.request_json or "{}")
+            recording_id = int(inputs["recording_id"])
+            template_id = str(inputs["template_id"])
+            template_version = int(inputs["template_version"])
+            text_values = inputs["text_values"]
+            if not isinstance(text_values, dict):
+                raise TypeError
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise JobInputError(
+                "job_inputs_unavailable", "The original job inputs cannot be recovered.", 409
+            ) from exc
+        return self.start(
+            recording_id,
+            template_id,
+            template_version,
+            text_values,
+            idempotency_key,
+        )

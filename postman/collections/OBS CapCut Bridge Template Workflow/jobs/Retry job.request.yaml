@@ -1,0 +1,28 @@
+$kind: http-request
+name: Retry job
+description: Create a fresh job and CapCut draft from the original pinned inputs.
+url: "{{baseUrl}}/jobs/:jobId/retry"
+method: POST
+headers:
+  - key: Accept
+    value: application/json
+  - key: Idempotency-Key
+    value: 9bc22ff6-92a3-44cc-a8c6-b9927a04b890
+    description: New key, reused only for retries of this same retry call.
+pathVariables:
+  - key: jobId
+    value: "5401"
+    disabled: false
+    description: Failed or cancelled source job.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("retry creates a fresh job", function () {
+        pm.response.to.have.status(200);
+        const job = pm.response.json();
+        pm.expect(job.id).to.be.a("number");
+        pm.expect(job.draft_path).to.be.a("string");
+      });
+settings: {}
+order: 5000

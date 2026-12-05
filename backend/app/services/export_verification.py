@@ -29,8 +29,12 @@ def verify_export(
     output_path: str | Path,
     *,
     target_duration_ms: int,
+    expected_width: int | None = None,
+    expected_height: int | None = None,
+    expected_fps: float | None = None,
     config: Settings = settings,
     duration_tolerance_ms: int = 1_000,
+    fps_tolerance: float = 0.5,
 ) -> dict[str, Any]:
     path = Path(output_path).expanduser()
     if path.suffix.casefold() != ".mp4":
@@ -85,11 +89,28 @@ def verify_export(
             f"Export duration {duration_ms} ms differs from the draft duration "
             f"{target_duration_ms} ms by more than {duration_tolerance_ms} ms.",
         )
+    width, height = video.get("width"), video.get("height")
+    fps = _fps(video.get("avg_frame_rate"))
+    if expected_width and expected_height and (
+        width != expected_width or height != expected_height
+    ):
+        raise ExportVerificationError(
+            "export_resolution_mismatch",
+            f"Export resolution {width}x{height} does not match the configured "
+            f"{expected_width}x{expected_height}.",
+        )
+    if expected_fps and (fps is None or abs(fps - expected_fps) > fps_tolerance):
+        actual = f"{fps:g}" if fps is not None else "unknown"
+        raise ExportVerificationError(
+            "export_fps_mismatch",
+            f"Export frame rate {actual} fps does not match the configured "
+            f"{expected_fps:g} fps.",
+        )
     return {
         "duration_ms": duration_ms,
-        "width": video.get("width"),
-        "height": video.get("height"),
-        "fps": _fps(video.get("avg_frame_rate")),
+        "width": width,
+        "height": height,
+        "fps": fps,
         "has_audio": True,
         "size_bytes": path.stat().st_size,
     }
