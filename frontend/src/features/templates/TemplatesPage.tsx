@@ -489,6 +489,11 @@ export function TemplatesPage() {
                         ),
                       );
                       setCaptureError(null);
+                      window.setTimeout(() => {
+                        document
+                          .querySelector<HTMLElement>('[aria-label="Save reusable template"]')
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }, 0);
                     }}
                   >
                     Save as reusable template

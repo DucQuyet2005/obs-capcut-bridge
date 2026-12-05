@@ -1,0 +1,51 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/jobs"
+  method: POST
+  headers:
+    - key: Idempotency-Key
+      value: 0eda613d-f0f6-5f7b-34da-f1bbc50909c8
+      disabled: false
+      description: (Required) A client-generated UUID reused only for retries of this request.
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "recording_id": 42,
+        "template_id": "553e4567-e89b-42d3-a456-426614174000",
+        "template_version": 1,
+        "text_values": {
+          "material-title": "Listening practice"
+        }
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 8898,
+        "status": "CLONING_TEMPLATE",
+        "recording_id": 1677,
+        "template_id": "6ae9a3d7-1ea9-850e-f66f-272d81f1773b",
+        "template_version": 1057,
+        "text_values": {
+          "key_0": "string",
+          "key_1": "string"
+        },
+        "progress": 30,
+        "created_at": "1950-07-29T03:54:21.083Z",
+        "message": "string",
+        "output_path": "string",
+        "error": {
+          "code": "string",
+          "detail": "string",
+          "retryable": false
+        }
+      }
+order: 1000

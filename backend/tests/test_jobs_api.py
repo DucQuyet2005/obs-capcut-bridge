@@ -7,14 +7,15 @@ from fastapi.testclient import TestClient
 
 from app.database import SessionLocal
 from app.main import app
-from app.models import RecordingRecord, TemplateRecord, TemplateVersionRecord
+from app.models import JobRecord, RecordingRecord, TemplateRecord, TemplateVersionRecord
+from app.services.export_verification import ExportVerificationError
 from app.services.jobs import JobInputError, JobService
 
 
 def test_jobs_endpoint_reads_persistent_store() -> None:
     with TestClient(app) as client:
         response = client.get("/api/v1/jobs")
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     assert response.json()["status"] == "ready"
     assert isinstance(response.json()["items"], list)
 
@@ -40,7 +41,7 @@ def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> 
     monkeypatch.setattr("app.services.jobs.create_editing_draft", clone)
     monkeypatch.setattr(
         "app.services.jobs.register_draft",
-        lambda _path, draft_id, _duration: registered.append(draft_id),
+        lambda _path, draft_id, _duration, _name=None: registered.append(draft_id),
     )
 
     with SessionLocal() as session:
@@ -96,3 +97,89 @@ def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> 
         assert registered == ["generated-id"]
         with pytest.raises(JobInputError, match="different inputs"):
             service.start(recording.id, template.id, 1, {"text-1": "Lesson 25"}, "retry-key")
+
+
+def test_verify_output_completes_job_only_after_ffprobe_passes(tmp_path, monkeypatch) -> None:
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    (draft / "draft_meta_info.json").write_text(json.dumps({"tm_duration": 16_400_000}))
+    output = tmp_path / "Day 464.mp4"
+    output.write_bytes(b"mp4")
+    now = datetime.now(UTC)
+    with SessionLocal() as session:
+        record = JobRecord(
+            status="WAITING_FOR_USER",
+            source_path="source.mkv",
+            template_path="template",
+            draft_path=str(draft),
+            request_json=json.dumps(
+                {"recording_id": 1, "template_id": "template", "template_version": 1}
+            ),
+            idempotency_key="verify-output-key",
+            progress=100,
+            message="Export manually in CapCut.",
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(record)
+        session.commit()
+        job_id = record.id
+
+    monkeypatch.setattr(
+        "app.services.jobs.verify_export",
+        lambda _path, **_kwargs: {
+            "width": 1920,
+            "height": 1080,
+            "duration_ms": 16_400,
+            "has_audio": True,
+        },
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/jobs/{job_id}/verify-output", json={"output_path": str(output)}
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "COMPLETED"
+    assert response.json()["draft_path"] == str(draft)
+    assert response.json()["output_path"] == str(output.resolve())
+
+
+def test_invalid_output_keeps_job_waiting_for_user(tmp_path, monkeypatch) -> None:
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    (draft / "draft_meta_info.json").write_text(json.dumps({"tm_duration": 16_400_000}))
+    now = datetime.now(UTC)
+    with SessionLocal() as session:
+        record = JobRecord(
+            status="WAITING_FOR_USER",
+            source_path="source.mkv",
+            template_path="template",
+            draft_path=str(draft),
+            request_json=json.dumps(
+                {"recording_id": 1, "template_id": "template", "template_version": 1}
+            ),
+            idempotency_key="invalid-output-key",
+            progress=100,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(record)
+        session.commit()
+        job_id = record.id
+
+    def reject_export(*_args, **_kwargs):
+        raise ExportVerificationError("export_duration_mismatch", "Duration does not match.")
+
+    monkeypatch.setattr("app.services.jobs.verify_export", reject_export)
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/jobs/{job_id}/verify-output",
+            json={"output_path": str(tmp_path / "bad.mp4")},
+        )
+        state = client.get(f"/api/v1/jobs/{job_id}").json()
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "export_duration_mismatch"
+    assert state["status"] == "WAITING_FOR_USER"
+    assert state["output_path"] is None

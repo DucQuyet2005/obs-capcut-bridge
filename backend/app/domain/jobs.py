@@ -42,7 +42,12 @@ _TRANSITIONS = {
     },
     JobStatus.EXPORTING: {JobStatus.VERIFYING_OUTPUT, JobStatus.FAILED, JobStatus.CANCELLED},
     JobStatus.VERIFYING_OUTPUT: {JobStatus.COMPLETED, JobStatus.FAILED},
-    JobStatus.WAITING_FOR_USER: {JobStatus.EDITING, JobStatus.CANCELLED, JobStatus.FAILED},
+    JobStatus.WAITING_FOR_USER: {
+        JobStatus.EDITING,
+        JobStatus.VERIFYING_OUTPUT,
+        JobStatus.CANCELLED,
+        JobStatus.FAILED,
+    },
     JobStatus.COMPLETED: set(),
     JobStatus.FAILED: set(),
     JobStatus.CANCELLED: set(),

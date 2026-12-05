@@ -212,8 +212,16 @@ def analyze(
     for material_id, material in texts.items():
         text = _text_value(material.get("content"))
         if text:
+            if any(
+                (ord(char) < 32 and char not in "\r\n\t") or 0x7F <= ord(char) <= 0x9F
+                for char in text
+            ):
+                warnings.append(DraftWarning("text_contains_control_characters"))
             title_candidates.append((material, text_segments.get(material_id, {}), text))
-    matched = next((candidate for candidate in title_candidates if _COUNTER_PATTERN.search(candidate[2])), None)
+    matched = next(
+        (candidate for candidate in title_candidates if _COUNTER_PATTERN.search(candidate[2])),
+        None,
+    )
     if matched:
         material, segment, text = matched
         counter = _COUNTER_PATTERN.search(text)

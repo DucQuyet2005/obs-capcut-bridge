@@ -26,7 +26,9 @@ def default_catalog_path() -> Path | None:
     )
 
 
-def register_draft(draft_path: Path, draft_id: str, duration_us: int) -> Path:
+def register_draft(
+    draft_path: Path, draft_id: str, duration_us: int, display_name: str | None = None
+) -> Path:
     catalog_path = default_catalog_path()
     if catalog_path is None or not catalog_path.is_file():
         raise CatalogError("CapCut project catalog is unavailable.")
@@ -54,7 +56,7 @@ def register_draft(draft_path: Path, draft_id: str, duration_us: int) -> Path:
         "draft_is_ai_shorts": False,
         "draft_is_invisible": False,
         "draft_json_file": str(draft_path / "draft_content.json"),
-        "draft_name": draft_path.name,
+        "draft_name": display_name or draft_path.name,
         "draft_new_version": "",
         "draft_root_path": str(draft_path.parent),
         "draft_timeline_materials_size": sum(

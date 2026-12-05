@@ -57,3 +57,30 @@ def test_keep_text_rule_does_not_require_a_submitted_value() -> None:
     )
 
     assert json.loads(result["materials"]["texts"][0]["content"])["text"] == "Day 123\nSample title"
+
+
+def test_keep_other_lines_replaces_only_the_first_text_line() -> None:
+    original = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    original["tracks"][2]["segments"][0]["source_timerange"] = {
+        "start": 0,
+        "duration": 20_000_000,
+    }
+    mapping = {
+        "main_video": {"slot_id": "video-1", "speed": 30},
+        "variables": [
+            {"slot_id": "text-1", "source": "manual", "keep_other_lines": True}
+        ],
+        "audio": [{"slot_id": "audio-1", "policy": "trim"}],
+    }
+
+    result, _ = apply_mapping(
+        original,
+        mapping,
+        video_path="C:/recordings/lesson.mp4",
+        source_duration_us=480_000_000,
+        text_values={"text-1": "Day 464"},
+    )
+
+    assert json.loads(result["materials"]["texts"][0]["content"])["text"] == (
+        "Day 464\nSample title"
+    )

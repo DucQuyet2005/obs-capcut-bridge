@@ -1,0 +1,43 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/jobs/:jobId"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: jobId
+      value: "5401"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 8898,
+        "status": "CLONING_TEMPLATE",
+        "recording_id": 1677,
+        "template_id": "6ae9a3d7-1ea9-850e-f66f-272d81f1773b",
+        "template_version": 1057,
+        "text_values": {
+          "key_0": "string",
+          "key_1": "string"
+        },
+        "progress": 30,
+        "created_at": "1950-07-29T03:54:21.083Z",
+        "message": "string",
+        "output_path": "string",
+        "error": {
+          "code": "string",
+          "detail": "string",
+          "retryable": false
+        }
+      }
+order: 1000

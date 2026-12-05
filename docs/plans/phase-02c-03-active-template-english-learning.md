@@ -13,7 +13,7 @@ Cập nhật 2026-12-04 sau khi người dùng yêu cầu triển khai:
 
 | Lát | Trạng thái | Bằng chứng / việc còn lại |
 |---|---|---|
-| S0 — CapCut clone | Đang chờ xác nhận trực quan | Đã tạo clone riêng `OCCB S0 English Template 0115C602`, đăng ký catalog và mở CapCut. SHA-256 `draft_content.json` của nguồn giống nhau trước/sau. Chưa xác nhận project clone mở đúng trong UI, thay video/text/nhạc hoặc export. **G0 chưa đạt.** |
+| S0 — CapCut clone | Đang chờ xác nhận trực quan | Đã đối chiếu project nguồn `Day 463` và clone đang mở. Nguồn lưu tiếng Việt Unicode đúng; clone S0 đã chứa mojibake trong `draft_content.json` và text dài 37 ký tự trong khi style range chỉ kết thúc ở 32. Cả hai vẫn trỏ font path `C:/WINDOWS/Fonts/times.ttf`; kiểm tra 79 project CapCut cùng dạng cho thấy `font_name` rỗng/`font_title=none` là dữ liệu thường gặp, nên nhãn `System` trong inspector không chứng minh mất font. Đã sửa luồng clone để căn lại rich-text style ranges khi độ dài thay đổi, chặn control characters khi nhập text và từ chối lưu template có text chứa control characters. Clone S0 hiện tại là artifact lỗi cũ; cần tạo/open project mới từ nguồn sạch để xác nhận trực quan. **G0 chưa đạt.** |
 | S1 — Mapping/version | 🟡 Đã nối một phần | Mapping có slot video/text/nhạc, duration theo nguồn; sửa mapping tạo version mới; bổ sung trường text/audio và migration lưu input/idempotency cho job. Backend legacy + version tests đạt. Capability vẫn giữ `apply=false` tới khi CapCut nghiệm thu. |
 | S2 — Capture/package | 🟡 Đã nối một phần | Có thao tác Save as reusable template từ project người dùng chọn; lưu snapshot, asset nhạc local và manifest. Chưa có journal/recovery đầy đủ sau crash; chưa xác minh độc lập package bằng CapCut. |
 | S3 — Timeline | 🟡 Có planner và đã nối vào clone | Planner thay video/text, căn duration theo frame, trim/loop nhạc; cloner áp dụng lên bản sao package. Unit tests duration/text/audio đạt; vẫn chưa được mở và kiểm tra bằng CapCut thật. |
@@ -23,6 +23,13 @@ Cập nhật 2026-12-04 sau khi người dùng yêu cầu triển khai:
 | S7 — Đồng bộ tài liệu | Đang cập nhật trạng thái | Phase plan và roadmap ghi nhận phần đã làm/chưa nghiệm thu; hướng dẫn đầy đủ sau khi S6 đạt. |
 
 Clone kiểm chứng nằm ngoài Git trong thư mục CapCut của người dùng; catalog gốc đã được sao lưu trước khi thêm entry clone. Không đánh dấu G0 đạt chỉ từ việc process CapCut chạy.
+
+### Điều tra lỗi text/font — 2026-12-05
+
+- `Day 463/draft_content.json` lưu nguyên văn text Unicode; bản clone S0 có các ký tự C1 control do giải mã sai UTF-8. Đây là hỏng nội dung đã nằm sẵn trong artifact S0 trước khi kiểm tra UI.
+- Source và clone đều giữ `C:/WINDOWS/Fonts/times.ttf` ở text material và từng rich-text style. 79 project cùng thư mục có metadata top-level `font_name` rỗng, `font_title=none` và font path này; nhãn `System` của CapCut không được dùng làm bằng chứng font bị đổi.
+- Code trước đây thay `text` nhưng giữ nguyên `styles[].range`; khi text đổi độ dài, range cũ không còn bao phủ nội dung. Luồng mới rebases range theo phần text giữ/thay đổi, từ chối control characters, và chặn capture template có ký tự điều khiển bất thường.
+- Chưa xác minh UI CapCut sau sửa. Không đánh dấu G0/S6 đạt cho tới khi tạo project mới từ nguồn sạch, mở/lưu/export trong CapCut và kiểm tra video/text/nhạc.
 
 ## 1. Kết quả người dùng nhận được
 

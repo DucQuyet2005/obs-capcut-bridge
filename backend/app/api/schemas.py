@@ -64,6 +64,7 @@ class JobSummary(BaseModel):
     status: str
     source_path: str
     template_path: str
+    draft_path: str | None
     output_path: str | None
     error: str | None
     created_at: UtcDateTime
@@ -146,9 +147,15 @@ class JobDetail(BaseModel):
     text_values: dict[str, str]
     progress: int
     message: str | None
+    draft_path: str | None
     output_path: str | None
     error: dict[str, Any] | None
     created_at: UtcDateTime
+
+
+class VerifyJobOutputRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    output_path: str = Field(min_length=1)
 
 
 class TemplateMappingRequest(BaseModel):

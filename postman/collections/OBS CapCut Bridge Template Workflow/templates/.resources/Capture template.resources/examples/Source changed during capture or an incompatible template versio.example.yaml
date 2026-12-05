@@ -1,0 +1,55 @@
+$kind: http-example
+name: Source changed during capture or an incompatible template version exists
+request:
+  url: "{{baseUrl}}/templates/capture"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "draft_path": "C:/Users/example/Videos/CapCut Drafts/Lesson 1",
+        "name": "English lesson",
+        "set_default": true,
+        "mapping": {
+          "main_video": {
+            "slot_id": "segment-video-main",
+            "use_entire_source": true,
+            "speed": 30
+          },
+          "variables": [
+            {
+              "slot_id": "material-title",
+              "label": "Lesson title",
+              "source": "manual",
+              "keep_other_lines": true,
+              "max_chars": 40
+            }
+          ],
+          "audio": [
+            {
+              "slot_id": "material-music",
+              "policy": "loop",
+              "trim_to_video": true,
+              "fade_out_us": 300000
+            }
+          ],
+          "duration": {
+            "policy": "follow_source"
+          }
+        }
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "code": "string",
+        "detail": "string"
+      }
+order: 2000

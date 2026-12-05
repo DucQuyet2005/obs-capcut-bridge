@@ -1,0 +1,36 @@
+$kind: http-request
+name: Verify exported output
+description: |
+  Submit the MP4 exported from the generated CapCut draft. A successful response
+  means ffprobe confirmed video and audio streams and matching duration.
+url: "{{baseUrl}}/jobs/:jobId/verify-output"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "output_path": "C:/Videos/Exports/Day 464.mp4"
+    }
+pathVariables:
+  - key: jobId
+    value: "5401"
+    disabled: false
+    description: Job currently waiting for the user to export in CapCut.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("verified output completes the job", function () {
+        pm.response.to.have.status(200);
+        const job = pm.response.json();
+        pm.expect(job.status).to.eql("COMPLETED");
+        pm.expect(job.output_path).to.be.a("string");
+        pm.expect(job.draft_path).to.be.a("string");
+      });
+settings: {}
+order: 3000

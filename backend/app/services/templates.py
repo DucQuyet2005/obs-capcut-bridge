@@ -384,6 +384,14 @@ class TemplateService:
     ) -> TemplateRecord:
         source = self._validate_source(draft_path)
         analysis_json, analysis, content_hash = self._read(source)
+        if any(
+            warning.code == "text_contains_control_characters" for warning in analysis.warnings
+        ):
+            raise TemplateInputError(
+                "text_encoding_invalid",
+                "This project contains corrupted text characters. "
+                "Fix the text in CapCut and save it again before capturing the template.",
+            )
         if not any(slot.role == "main_video" for slot in analysis.slots):
             raise TemplateInputError(
                 "main_video_not_found", "The selected draft has no replaceable main video."

@@ -1,0 +1,4 @@
+workflows:
+  syncSpecToCollection:
+    - spec: ../postman/specs/template-workflow.openapi.yaml
+      collection: ../postman/collections/OBS CapCut Bridge Template Workflow

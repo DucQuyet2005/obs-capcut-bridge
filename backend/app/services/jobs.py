@@ -10,11 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.domain.jobs import JobStatus
+from app.domain.jobs import JobStatus, transition
 from app.integrations.capcut.catalog import CatalogError, register_draft
 from app.integrations.capcut.discovery import discover_drafts_root
 from app.integrations.capcut.draft_cloner import DraftCloneError, create_editing_draft
 from app.models import JobRecord, RecordingRecord, TemplateRecord, TemplateVersionRecord
+from app.services.export_verification import ExportVerificationError, verify_export
 
 
 class JobInputError(ValueError):
@@ -40,6 +41,7 @@ class JobService:
             "text_values": inputs.get("text_values", {}),
             "progress": record.progress,
             "message": record.message,
+            "draft_path": record.draft_path,
             "output_path": record.output_path,
             "error": {"code": record.error, "detail": record.message, "retryable": True}
             if record.error
@@ -122,6 +124,15 @@ class JobService:
             "template_version": version.version,
             "text_values": text_values,
         }
+        display_name = next(
+            (
+                value.splitlines()[0].strip()
+                for rule in mapping.get("variables", [])
+                if rule.get("source") != "keep"
+                and (value := text_values.get(str(rule.get("slot_id")), "").strip())
+            ),
+            None,
+        )
         now = datetime.now(UTC)
         record = JobRecord(
             status=JobStatus.QUEUED.value,
@@ -155,11 +166,13 @@ class JobService:
                 mapping=mapping,
                 text_values=text_values,
                 name_prefix=settings.generated_draft_prefix,
+                display_name=display_name,
             )
-            register_draft(draft_path, draft_id, duration_us)
+            register_draft(draft_path, draft_id, duration_us, display_name)
             record.status = JobStatus.WAITING_FOR_USER.value
             record.progress = 100
-            record.output_path = str(draft_path)
+            record.draft_path = str(draft_path)
+            record.output_path = None
             record.message = "CapCut project created. Open it in CapCut and review before exporting. Compatibility is not yet verified."
             template.last_used_at = now
             self.session.commit()
@@ -184,5 +197,60 @@ class JobService:
             )
             self.session.add(record)
             self.session.commit()
+        self.session.refresh(record)
+        return self._detail(record)
+
+    def verify_output(self, job_id: int, output_path: str) -> dict[str, Any]:
+        record = self.session.get(JobRecord, job_id)
+        if record is None:
+            raise JobInputError("job_not_found", "Job was not found.", 404)
+        if record.status != JobStatus.WAITING_FOR_USER.value:
+            raise JobInputError(
+                "job_not_waiting_for_export",
+                "Only a job waiting for manual export can verify an output file.",
+                409,
+            )
+        if not record.draft_path or not Path(record.draft_path).is_dir():
+            raise JobInputError("draft_unavailable", "The generated CapCut draft is unavailable.", 409)
+        try:
+            meta = json.loads(
+                (Path(record.draft_path) / "draft_meta_info.json").read_text(encoding="utf-8-sig")
+            )
+            target_duration_ms = round(float(meta["tm_duration"]) / 1000)
+            if target_duration_ms <= 0:
+                raise ValueError("duration must be positive")
+        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise JobInputError(
+                "draft_duration_unavailable", "The generated draft duration could not be read.", 409
+            ) from exc
+
+        record.status = transition(
+            JobStatus(record.status), JobStatus.VERIFYING_OUTPUT
+        ).value
+        record.progress = 95
+        record.message = "Checking the exported MP4 with ffprobe."
+        record.error = None
+        self.session.commit()
+        try:
+            metadata = verify_export(output_path, target_duration_ms=target_duration_ms)
+        except ExportVerificationError as exc:
+            record.status = JobStatus.WAITING_FOR_USER.value
+            record.progress = 90
+            record.error = exc.code
+            record.message = str(exc)
+            self.session.commit()
+            raise JobInputError(exc.code, str(exc)) from exc
+
+        record.status = transition(
+            JobStatus(record.status), JobStatus.COMPLETED, output_verified=True
+        ).value
+        record.progress = 100
+        record.output_path = str(Path(output_path).expanduser().resolve())
+        record.error = None
+        record.message = (
+            f"Export verified: {metadata['width']}x{metadata['height']}, "
+            f"{metadata['duration_ms']} ms, audio present."
+        )
+        self.session.commit()
         self.session.refresh(record)
         return self._detail(record)

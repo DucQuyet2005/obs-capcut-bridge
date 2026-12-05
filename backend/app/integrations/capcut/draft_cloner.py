@@ -28,6 +28,7 @@ def create_editing_draft(
     mapping: dict[str, Any],
     text_values: dict[str, str],
     name_prefix: str,
+    display_name: str | None = None,
 ) -> tuple[Path, str, int]:
     """Build a new CapCut draft from a saved package without modifying either input."""
     if not package_path.is_dir() or not (package_path / "draft_content.json").is_file():
@@ -60,7 +61,8 @@ def create_editing_draft(
         except TimelineApplyError as exc:
             raise DraftCloneError(exc.code, str(exc)) from exc
         content["id"] = draft_id
-        content["name"] = draft_name
+        project_name = display_name or draft_name
+        content["name"] = project_name
         content["path"] = str(destination)
         content["update_time"] = int(datetime.now(UTC).timestamp() * 1_000_000)
         content_path.write_text(
@@ -72,7 +74,7 @@ def create_editing_draft(
         meta.update(
             {
                 "draft_id": draft_id,
-                "draft_name": draft_name,
+                "draft_name": project_name,
                 "draft_fold_path": str(destination),
                 "draft_cover": str(destination / "draft_cover.jpg"),
                 "draft_root_path": str(drafts_root.resolve()),

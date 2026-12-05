@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/jobs"
+  method: POST
+  headers:
+    - key: Idempotency-Key
+      value: 0eda613d-f0f6-5f7b-34da-f1bbc50909c8
+      disabled: false
+      description: (Required) A client-generated UUID reused only for retries of this request.
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "recording_id": 42,
+        "template_id": "553e4567-e89b-42d3-a456-426614174000",
+        "template_version": 1,
+        "text_values": {
+          "material-title": "Listening practice"
+        }
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "code": "string",
+        "detail": "string"
+      }
+order: 2000

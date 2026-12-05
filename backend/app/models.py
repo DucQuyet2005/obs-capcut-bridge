@@ -28,6 +28,7 @@ class JobRecord(Base):
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    draft_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     output_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

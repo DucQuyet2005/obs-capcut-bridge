@@ -40,6 +40,7 @@ export type JobDetail = {
   message: string | null;
   source_path: string;
   template_path: string;
+  draft_path: string | null;
   output_path: string | null;
   error: string | null;
   inputs: Record<string, unknown>;

@@ -26,15 +26,15 @@ Máy trạng thái job (`backend/app/domain/jobs.py`):
 | OPENING_CAPCUT | Khởi chạy/mở project trong CapCut | 4 |
 | EDITING | Thao tác UI theo template (nếu cần) | 4 |
 | EXPORTING | Export MP4 | 4 |
-| VERIFYING_OUTPUT | ffprobe: tồn tại, thời lượng, độ phân giải | 4 |
+| VERIFYING_OUTPUT | ffprobe: MP4 có video+audio và duration khớp draft | 4 |
 | COMPLETED | Chỉ sau khi verify output thành công | 4 |
 | WAITING_FOR_USER | Bàn giao thủ công (mở project, tự export) hoặc cần xác nhận | 3–4 |
 | FAILED / CANCELLED | Lỗi / người dùng hủy; có Retry tạo job mới từ cùng đầu vào | 3–4 |
 
-Phase 3 kết thúc ở "draft sẵn sàng" (`WAITING_FOR_USER`: mở trong CapCut và export tay) — đã có giá trị dùng được trước khi UI automation hoàn thiện ở Phase 4.
+Phase 3 kết thúc ở "draft sẵn sàng" (`WAITING_FOR_USER`). Hiện người dùng mở draft trong CapCut và export thủ công; sau đó `POST /jobs/{id}/verify-output` xác minh MP4. `draft_path` là project CapCut, `output_path` chỉ là file MP4 đã xác minh. Tự động mở/export và UI Cancel/Retry chưa triển khai; xem [Phase 4 plan](plans/phase-04-capcut-ui-export.md).
 
 ## 4. Giai đoạn "Hoàn thành"
 Lịch sử job, danh sách video đã xuất; mở video / thư mục / project CapCut; (sau này) đăng TikTok.
 
 ## 5. Trạng thái triển khai
-Xem [ROADMAP.md](ROADMAP.md). Hiện chỉ có: máy trạng thái job + test, worker serialize UI (chưa có worker thật), API health/system/obs-status placeholder.
+Xem [ROADMAP.md](ROADMAP.md). Phase 4 đã có kiểm tra MP4 thủ công qua API; worker UI CapCut thật chưa triển khai.

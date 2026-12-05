@@ -176,6 +176,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /jobs/{jobId}/verify-output:
+    post:
+      tags: [jobs]
+      operationId: verifyEditingJobOutput
+      summary: Verify a manually exported MP4
+      description: |
+        Used while automated CapCut export is unavailable. The user exports the
+        generated draft in CapCut, then submits the MP4 path. The job completes
+        only when ffprobe confirms video and audio streams and the duration is
+        within one second of the generated draft. A rejected file leaves the job
+        waiting for the user to select another export.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [output_path]
+              properties:
+                output_path:
+                  type: string
+                  minLength: 1
+            examples:
+              exportedLesson:
+                value:
+                  output_path: C:/Videos/Exports/Day 464.mp4
+      responses:
+        '200':
+          description: MP4 verified and job completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+        '404':
+          description: Job was not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Job is not awaiting manual export or its draft is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The selected MP4 could not be verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     TemplateId:
@@ -324,6 +378,9 @@ components:
           maximum: 100
         message:
           type: string
+        draft_path:
+          type: string
+          nullable: true
         output_path:
           type: string
           nullable: true

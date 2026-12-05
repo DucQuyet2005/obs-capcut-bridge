@@ -4,6 +4,7 @@ import json
 import math
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
+from difflib import SequenceMatcher
 from typing import Any
 
 
@@ -52,7 +53,93 @@ def _frame_aligned_duration(source_duration_us: int, speed: float, fps: float) -
     )
 
 
+def _rebase_text_styles(payload: dict[str, Any], old_text: str, new_text: str) -> None:
+    styles = payload.get("styles")
+    if not isinstance(styles, list) or not styles:
+        return
+
+    ranges: list[tuple[int, int, dict[str, Any]]] = []
+    for style in styles:
+        if not isinstance(style, dict):
+            return
+        span = style.get("range")
+        if (
+            not isinstance(span, list)
+            or len(span) != 2
+            or not all(isinstance(index, int) for index in span)
+            or span[0] < 0
+            or span[1] < span[0]
+        ):
+            return
+        start, end = span
+        if start < end:
+            ranges.append((start, end, style))
+    if not ranges:
+        return
+
+    old_styles: list[dict[str, Any] | None] = [None] * len(old_text)
+    for start, end, style in ranges:
+        for index in range(start, min(end, len(old_text))):
+            old_styles[index] = style
+
+    def nearest_old_style(index: int) -> dict[str, Any] | None:
+        return next(
+            (
+                old_styles[candidate]
+                for distance in range(len(old_styles))
+                for candidate in (index - distance, index + distance)
+                if 0 <= candidate < len(old_styles) and old_styles[candidate] is not None
+            ),
+            None,
+        )
+
+    new_styles: list[dict[str, Any] | None] = [None] * len(new_text)
+    for operation, old_start, old_end, new_start, new_end in SequenceMatcher(
+        None, old_text, new_text, autojunk=False
+    ).get_opcodes():
+        if operation == "equal":
+            new_styles[new_start:new_end] = old_styles[old_start:old_end]
+            continue
+        new_count = new_end - new_start
+        if not new_count:
+            continue
+        old_count = old_end - old_start
+        for offset in range(new_count):
+            old_index = (
+                old_start + min(old_count - 1, offset * old_count // new_count)
+                if old_count
+                else old_start - 1
+            )
+            style = old_styles[old_index] if 0 <= old_index < len(old_styles) else None
+            new_styles[new_start + offset] = style or nearest_old_style(old_index)
+
+    for index, style in enumerate(new_styles):
+        if style is None:
+            new_styles[index] = nearest_old_style(index)
+    if any(style is None for style in new_styles):
+        return
+
+    rebased: list[dict[str, Any]] = []
+    run_start = 0
+    for index in range(1, len(new_styles) + 1):
+        if index < len(new_styles) and new_styles[index] == new_styles[run_start]:
+            continue
+        style = dict(new_styles[run_start] or {})
+        style["range"] = [run_start, index]
+        rebased.append(style)
+        run_start = index
+    payload["styles"] = rebased
+
+
 def _set_text(material: dict[str, Any], value: str) -> None:
+    if any(
+        (ord(char) < 32 and char not in "\r\n\t") or 0x7F <= ord(char) <= 0x9F
+        for char in value
+    ):
+        raise TimelineApplyError(
+            "invalid_text_characters",
+            "Text cannot contain control characters; check its encoding and paste it again.",
+        )
     raw = material.get("content")
     if not isinstance(raw, str):
         raise TimelineApplyError(
@@ -69,6 +156,7 @@ def _set_text(material: dict[str, Any], value: str) -> None:
         raise TimelineApplyError(
             "unsupported_text_content", "A selected text material has no editable text field."
         )
+    _rebase_text_styles(payload, payload["text"], value)
     payload["text"] = value
     material["content"] = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
@@ -150,6 +238,17 @@ def apply_mapping(
             raise TimelineApplyError(
                 "text_slot_missing", f"Text slot {slot_id} is missing from the template."
             )
+        if rule.get("keep_other_lines") and "\n" not in value and "\r" not in value:
+            raw_content = material.get("content")
+            if isinstance(raw_content, str):
+                try:
+                    existing_text = json.loads(raw_content).get("text")
+                except (json.JSONDecodeError, AttributeError):
+                    existing_text = None
+                if isinstance(existing_text, str):
+                    lines = existing_text.splitlines()
+                    if len(lines) > 1:
+                        value = "\n".join([value, *lines[1:]])
         _set_text(material, value)
         matches = [
             segment

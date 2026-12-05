@@ -212,6 +212,11 @@ export function TemplatePicker({
                   }))
                 }
               />
+              {rule.keep_other_lines && (
+                <small className="muted">
+                  Only the first line changes; the remaining lines stay from the template.
+                </small>
+              )}
             </label>
           ))}
           <button
@@ -243,7 +248,8 @@ export function TemplatePicker({
           )}
           {jobResult && (
             <p className="inline-warning" role="status">
-              {jobResult.message} {jobResult.output_path && `Project: ${jobResult.output_path}`}
+              {jobResult.message} {jobResult.draft_path && `Project: ${jobResult.draft_path}`}
+              {jobResult.output_path && ` Export: ${jobResult.output_path}`}
             </p>
           )}
         </div>

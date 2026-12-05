@@ -1,6 +1,6 @@
 # Tự động hóa CapCut
 
-CapCut Desktop là engine edit và render duy nhất. Tool không tự render. **Chưa có phần nào được triển khai** (tính tới Phase 1); mọi mục dưới đây là thiết kế + ghi chú kiểm chứng.
+CapCut Desktop là engine edit và render duy nhất. Tool không tự render. Phase 4 đang làm một phần; xem [kế hoạch Phase 4](plans/phase-04-capcut-ui-export.md). Hiện job tạo draft riêng và có API xác minh MP4 export thủ công bằng ffprobe. Tự động mở/export trong CapCut chưa được bật.
 
 ## Ba tầng, kết hợp theo từng template
 | Tầng | Cơ chế | Dùng khi | Độ tin cậy |
@@ -32,7 +32,7 @@ Ghi an toàn: ghi ra file tạm rồi đổi tên nguyên tử; giữ nguyên `d
 - Phát hiện kết quả không dựa vào ảnh chụp mà dựa vào file MP4 thật xuất hiện/ổn định + verify.
 
 ## Verify output (`VERIFYING_OUTPUT`)
-`ffprobe`: file tồn tại, kích thước ổn định, duration ≈ `target_duration` (± 1 s), độ phân giải/ fps đúng cấu hình, có video+audio stream. Chỉ khi đó `COMPLETED`.
+`POST /jobs/{id}/verify-output` nhận đường dẫn MP4 người dùng vừa export. Hiện kiểm tra file tồn tại/không rỗng, có video+audio stream, và duration ≈ thời lượng draft (`draft_meta_info.json.tm_duration`, ± 1 s). Chỉ khi kiểm tra qua mới điền `output_path` và `COMPLETED`; thư mục project nằm riêng ở `draft_path`. Độ phân giải/FPS và thời gian file ổn định sẽ được bổ sung khi P4.2/P4.3 nối cấu hình export thật.
 
 ## Xử lý lỗi
 Mỗi bước có timeout; lỗi → `FAILED` kèm `error` có mã (`template_incompatible`, `capcut_not_found`, `export_timeout`, …); Cancel dừng an toàn (không kill CapCut khi đang ghi draft); Retry tạo job mới cùng đầu vào + draft mới (không ghi chồng). Template không hỗ trợ → thông báo rõ + đề xuất tầng C.

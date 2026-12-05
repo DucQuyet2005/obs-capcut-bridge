@@ -1,0 +1,120 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/templates/:templateId/mapping"
+  method: PUT
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: templateId
+      value: 0eda613d-f0f6-5f7b-34da-f1bbc50909c8
+      disabled: false
+      description: "(Required) "
+  body:
+    type: json
+    content: |-
+      {
+        "main_video": {
+          "slot_id": "string",
+          "use_entire_source": true,
+          "speed": 9984.84284398146
+        },
+        "variables": [
+          {
+            "slot_id": "string",
+            "label": "string",
+            "source": "manual",
+            "keep_other_lines": true,
+            "max_chars": 366
+          },
+          {
+            "slot_id": "string",
+            "label": "string",
+            "source": "manual",
+            "keep_other_lines": false,
+            "max_chars": 67
+          }
+        ],
+        "audio": [
+          {
+            "slot_id": "string",
+            "policy": "trim",
+            "trim_to_video": true,
+            "fade_out_us": 157
+          },
+          {
+            "slot_id": "string",
+            "policy": "stop",
+            "trim_to_video": true,
+            "fade_out_us": 5478
+          }
+        ],
+        "duration": {
+          "policy": "follow_source"
+        }
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": "225f0325-536d-63b6-5fd7-b7030bac0902",
+        "name": "string",
+        "status": "incompatible",
+        "version": 6119,
+        "mapping": {
+          "main_video": {
+            "slot_id": "string",
+            "use_entire_source": true,
+            "speed": 6672.992383083096
+          },
+          "variables": [
+            {
+              "slot_id": "string",
+              "label": "string",
+              "source": "keep",
+              "keep_other_lines": true,
+              "max_chars": 416
+            },
+            {
+              "slot_id": "string",
+              "label": "string",
+              "source": "keep",
+              "keep_other_lines": true,
+              "max_chars": 485
+            }
+          ],
+          "audio": [
+            {
+              "slot_id": "string",
+              "policy": "loop",
+              "trim_to_video": false,
+              "fade_out_us": 5823
+            },
+            {
+              "slot_id": "string",
+              "policy": "stop",
+              "trim_to_video": true,
+              "fade_out_us": 8334
+            }
+          ],
+          "duration": {
+            "policy": "follow_source"
+          }
+        },
+        "warnings": [
+          {
+            "code": "string",
+            "detail": "string"
+          },
+          {
+            "code": "string",
+            "detail": "string"
+          }
+        ],
+        "cover_url": "string"
+      }
+order: 1000

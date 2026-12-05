@@ -9,3 +9,7 @@ Local-first Windows app: React/TypeScript, FastAPI, SQLite. Đọc `README.md`, 
 - Chỉ sửa trong phạm vi task được giao; thêm test cho hành vi mới; không thêm dependency ngoài stack khi chưa được duyệt.
 - Backend: `backend/app/{api,core,domain,integrations,services,workers}`; ruff line-length 100, Python 3.11. Frontend: React 19 + TanStack Router/Query, TypeScript strict, Prettier.
 - Kiểm tra trước khi báo xong: `scripts/test.ps1`; trong `frontend/`: `bun run format:check`, `lint`, `typecheck`, `test`, `build`. Báo lại kết quả thật và mục chưa kiểm tra.
+
+<API_TASKS>
+Before responding to any non-trivial API engineering task — designing, implementing, mocking, testing, monitoring, documenting, or deploying an API or Postman Flow — read `postman/skills/api-builder/SKILL.md` and follow it. It is the default entry point for API work in this repository. Pure questions and trivial one-line edits do not need it.
+</API_TASKS>

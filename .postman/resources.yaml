@@ -1,0 +1,7 @@
+localResources:
+  collections:
+    - ../postman/collections/OBS CapCut Bridge Template Workflow
+  specs:
+    - ../postman/specs/template-workflow.openapi.yaml
+workspace:
+  id: ''

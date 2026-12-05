@@ -6,7 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_database_session
-from app.api.schemas import JobDetail, JobListResponse, JobSummary, StartEditingRequest
+from app.api.schemas import (
+    JobDetail,
+    JobListResponse,
+    JobSummary,
+    StartEditingRequest,
+    VerifyJobOutputRequest,
+)
 from app.models import JobRecord
 from app.services.jobs import JobInputError, JobService
 
@@ -53,6 +59,21 @@ def get_job(
             status_code=404, content={"code": "job_not_found", "detail": "Job was not found."}
         )
     return JobDetail(**JobService._detail(record))
+
+
+@router.post("/jobs/{job_id}/verify-output", response_model=JobDetail)
+def verify_job_output(
+    job_id: int,
+    payload: VerifyJobOutputRequest,
+    session: Annotated[Session, Depends(get_database_session)],
+) -> JobDetail | JSONResponse:
+    try:
+        return JobDetail(**JobService(session).verify_output(job_id, payload.output_path))
+    except JobInputError as error:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": str(error)},
+        )
 
 
 @router.get("/exports")
