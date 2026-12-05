@@ -1,5 +1,18 @@
 # Roadmap
 
+## Rà soát thực tế 2026-12-06 (Phase 1–6)
+
+| Phase | Kết quả rà soát | Việc còn chờ nghiệm thu |
+|---|---|---|
+| 1 | Có 4 recording `READY`, đã probe được thời lượng trong dữ liệu bản cài; frontend đồng bộ lựa chọn video ở dock với form edit. | Quay mới và xác nhận OBS event tự thêm, tự chọn đúng video. |
+| 2 / 2B | Có dự án `Day 463` dạng `draft_project` và mẫu `Template english` dạng `captured_template`, có snapshot, là mặc định. | Xác nhận mapping/text/font trong CapCut trên video mới. |
+| 3 | Code clone và Start Editing có test; dock chỉ cho chọn `captured_template`, tự thoát khỏi lựa chọn dự án thô đã lưu trong trình duyệt. | Người dùng bấm Start Editing với recording mới để xác nhận draft thật. |
+| 4 | Worker/export/verifier/cancel/retry có code; test backend liên quan chạy đạt. | Chạy CapCut thật: mở đúng clone, export ngắn/dài, verify MP4, kiểm tra fallback và recovery. |
+| 5 | Lịch sử/Exports/API có code; sửa lỗi mở thư mục artifact (`is_dir`), các test liên quan chạy đạt. | Dùng job thật để kiểm tra UI lịch sử, mở file/thư mục, retry/cancel và export library. |
+| 6 | Đã đóng gói và cập nhật bản cài per-user; hash `.env` và database giữ nguyên; `/dock` trả HTTP 200 và asset mới; bật shortcut khởi động cùng Windows. | Kiểm tra thực tế sau lần đăng nhập Windows tiếp theo và dock trong OBS. |
+
+Kiểm tra tự động đợt này: backend Ruff + 98 passed, 1 skipped; frontend 38 passed, format/lint/typecheck/build đạt. Trình duyệt Edge headless trên bản cài thật xác nhận localStorage trỏ dự án cũ vẫn tự chọn `Template english`, nút Start Editing được bật, và chọn recording trong danh sách đồng bộ với form. Bản cài có 0 job, vì vậy Phase 4–5 **chưa được nghiệm thu end-to-end**. Lỗi chặn Start Editing là dock giữ `Day 463` (`draft_project`) trong localStorage dù đã có `Template english` (`captured_template`); ngoài ra thẻ video và form edit giữ hai lựa chọn recording riêng. Đã sửa cả hai trong code. `needs_materialization` của mẫu captured hiện vẫn là trạng thái snapshot chưa kiểm chứng live; backend cho phép áp dụng khi manifest là `captured_unverified`.
+
 Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi khi trạng thái task đổi. Ký hiệu: ✅ xong và đã kiểm chứng · 🟡 xong một phần/chưa kiểm chứng thật · ⬜ chưa làm · 🚧 đang làm.
 
 ## Tổng quan phase
@@ -61,7 +74,7 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Còn chờ**: backend/frontend automated tests; kiểm tra live trên Windows cho mở source, draft folder, export và export folder; xác nhận các flow cancel/retry, missing export và thông báo. Chi tiết và checklist tại [plan Phase 5](plans/phase-05-job-ux-library.md).
 
 ## Phase 6 — Đóng gói & triển khai
-**Trạng thái (2026-12-05): 🟡 Code đã triển khai; chưa nghiệm thu.** Đã build được PyInstaller one-folder trên môi trường Windows hiện tại; đã thêm cài per-user, startup tùy chọn, giữ `.env`/`storage` khi nâng cấp/gỡ mặc định, doctor và hướng dẫn OBS dock. Chưa chạy executable đã đóng gói, kiểm thử cài đặt/nâng cấp/startup/gỡ hoặc dock trên Windows. Chi tiết tại [plan Phase 6](plans/phase-06-windows-packaging.md).
+**Trạng thái (2026-12-05): 🟡 Code đã triển khai; nghiệm thu một phần.** Đã build và chạy executable; nâng cấp bản cài hiện có đã migrate DB lên `0007_capcut_worker_recovery`, giữ `.env`/`storage`, API health đạt và `/dock` cùng JS bundle trả HTTP 200. Cài mới, tự khởi động, stop/gỡ, automated suites và reconnect dock bên trong OBS còn chờ. Chi tiết tại [plan Phase 6](plans/phase-06-windows-packaging.md).
 
 ## Phase 7 — TikTok Studio (tùy chọn)
 Đăng video, hẹn giờ; chỉ làm khi 1–5 ổn định; cần nghiên cứu cơ chế đăng bài riêng (không giả định API khả dụng).

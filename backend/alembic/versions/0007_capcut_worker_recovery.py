@@ -11,11 +11,14 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("jobs", sa.Column("candidate_path", sa.Text(), nullable=True))
-    op.add_column(
-        "jobs", sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default=sa.false())
-    )
-    op.alter_column("jobs", "cancel_requested", server_default=None)
+    columns = {column["name"] for column in sa.inspect(op.get_bind()).get_columns("jobs")}
+    if "candidate_path" not in columns:
+        op.add_column("jobs", sa.Column("candidate_path", sa.Text(), nullable=True))
+    if "cancel_requested" not in columns:
+        op.add_column(
+            "jobs",
+            sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
+        )
 
 
 def downgrade() -> None:

@@ -205,7 +205,8 @@ class JobLibraryService:
         else:
             raise ArtifactOpenError("invalid_artifact_target", "Artifact target is not supported.", 422)
 
-        if candidate is None or not getattr(candidate, f"is_{expected}")():
+        exists = candidate is not None and (candidate.is_file() if expected == "file" else candidate.is_dir())
+        if not exists:
             raise ArtifactOpenError(
                 "artifact_unavailable", "The selected job artifact is missing.", 409
             )

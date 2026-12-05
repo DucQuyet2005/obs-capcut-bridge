@@ -100,8 +100,10 @@ describe("job API client", () => {
   it("uses the job lifecycle endpoints and sends a fresh retry key", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ id: 9, status: "WAITING_FOR_USER" }), { status: 200 }),
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ id: 9, status: "WAITING_FOR_USER" }), { status: 200 }),
+        ),
       );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -124,8 +126,10 @@ describe("job API client", () => {
   it("requests filtered history and verified exports, and opens only a named job target", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ status: "ready", items: [], total: 0 }), { status: 200 }),
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: "ready", items: [], total: 0 }), { status: 200 }),
+        ),
       );
     vi.stubGlobal("fetch", fetchMock);
 

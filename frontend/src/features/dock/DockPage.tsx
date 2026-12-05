@@ -73,10 +73,14 @@ export function TemplatePicker({
   templates,
   loading = false,
   failed = false,
+  selectedRecordingId,
+  onRecordingChange,
 }: {
   templates: TemplateSummary[];
   loading?: boolean;
   failed?: boolean;
+  selectedRecordingId?: number | null;
+  onRecordingChange?: (id: number) => void;
 }) {
   const [storedId, setStoredId] = useState<string | null>(() => readSelectedTemplateId());
   const selectedId = resolveSelectedTemplateId(templates, storedId);
@@ -137,9 +141,13 @@ export function TemplatePicker({
   const readyRecordings = (recordingsQuery.data?.items ?? []).filter(
     (recording) => recording.status === "READY" && recording.duration_ms,
   );
-  const chosenRecordingId = readyRecordings.some((item) => item.id === recordingId)
-    ? recordingId
-    : (readyRecordings[0]?.id ?? null);
+  const requestedRecordingId =
+    selectedRecordingId === undefined ? recordingId : selectedRecordingId;
+  const chosenRecordingId = readyRecordings.some((item) => item.id === requestedRecordingId)
+    ? requestedRecordingId
+    : selectedRecordingId === undefined
+      ? (readyRecordings[0]?.id ?? null)
+      : null;
   const textRules =
     detailQuery.data?.mapping.variables.filter((rule) => rule.source !== "keep") ?? [];
   const latestQuery = useQuery({
@@ -171,7 +179,10 @@ export function TemplatePicker({
         </p>
       )}
       {!loading && !failed && available.length === 0 && (
-        <p className="muted">No templates available. Import a CapCut project in Templates.</p>
+        <p className="muted">
+          No reusable templates available. Save a CapCut project as a reusable template in{" "}
+          <a href="/templates">Templates</a>.
+        </p>
       )}
       {available.length > 0 && (
         <>
@@ -222,19 +233,19 @@ export function TemplatePicker({
           )}
         </>
       )}
-      {selected && selected.kind !== "captured_template" && (
-        <p className="inline-warning">
-          Save this project as a reusable template before applying it to a recording.
-        </p>
-      )}
       {selected && selected.kind === "captured_template" && detailQuery.data && (
         <div className="dock-editing-form">
           <label htmlFor="dock-recording-select">Recording</label>
           <select
             id="dock-recording-select"
             value={chosenRecordingId ?? ""}
-            onChange={(event) => setRecordingId(Number(event.target.value))}
+            onChange={(event) => {
+              const id = Number(event.target.value);
+              setRecordingId(id);
+              onRecordingChange?.(id);
+            }}
           >
+            {chosenRecordingId === null && <option value="">Choose a ready recording</option>}
             {readyRecordings.map((recording) => (
               <option key={recording.id} value={recording.id}>
                 {recording.file_name}
@@ -282,6 +293,9 @@ export function TemplatePicker({
           </button>
           {readyRecordings.length === 0 && (
             <p className="muted">No ready recording with a measured duration.</p>
+          )}
+          {selectedRecordingId != null && chosenRecordingId === null && (
+            <p className="inline-warning">The selected recording is not ready for editing.</p>
           )}
           {startMutation.isError && (
             <p className="inline-error" role="alert">
@@ -340,12 +354,18 @@ export function TemplatePicker({
           )}
         </div>
       )}
+      {selected && detailQuery.isError && (
+        <p className="inline-error" role="alert">
+          Could not load this reusable template: {detailQuery.error.message}
+        </p>
+      )}
     </div>
   );
 }
 
 export function DockPage() {
   const queryClient = useQueryClient();
+  const [selectedRecordingId, setSelectedRecordingId] = useState<number | null>(null);
   const obsQuery = useQuery({
     queryKey: ["obs-status"],
     queryFn: getObsStatus,
@@ -396,7 +416,12 @@ export function DockPage() {
         )}
       </header>
 
-      <RecordingsPanel pollInterval={3000} compact />
+      <RecordingsPanel
+        pollInterval={3000}
+        compact
+        selectedRecordingId={selectedRecordingId}
+        onSelectionChange={setSelectedRecordingId}
+      />
 
       <SuggestionsPanel compact />
 
@@ -406,6 +431,8 @@ export function DockPage() {
           templates={templatesQuery.data?.items ?? []}
           loading={templatesQuery.isPending}
           failed={templatesQuery.isError}
+          selectedRecordingId={selectedRecordingId}
+          onRecordingChange={setSelectedRecordingId}
         />
       </section>
     </main>

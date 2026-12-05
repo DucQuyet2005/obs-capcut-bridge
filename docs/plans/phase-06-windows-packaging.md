@@ -95,8 +95,14 @@
 - [x] P6.3 per-user install/upgrade, launch/stop, optional login startup, and
   data-preserving uninstall scripts.
 - [x] P6.4 doctor checks and OBS dock installation guide.
+- [x] Existing-install upgrade smoke check: packaged executable starts, upgrades
+  the existing SQLite database to `0007_capcut_worker_recovery`, serves `/dock`
+  and its built JavaScript bundle with HTTP 200, and preserves the install's
+  `.env` and `storage` directories.
 - [ ] Windows package build, fresh install, upgrade, startup, stop, uninstall,
-  and OBS dock smoke checks have not been run.
+  and OBS UI dock smoke checks have not all been run. The existing-install
+  upgrade and HTTP dock checks above passed; fresh install, login startup,
+  stop/uninstall, and reconnect inside OBS remain pending.
 - [ ] Automated backend/frontend test suites have not been run for this phase.
 
 The code and packaging workflow are in place. Phase 6 is not accepted until the

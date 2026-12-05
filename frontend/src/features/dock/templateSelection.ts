@@ -4,7 +4,10 @@ export const SELECTED_TEMPLATE_KEY = "occb.selectedTemplateId";
 
 export function selectableTemplates(templates: TemplateSummary[]): TemplateSummary[] {
   return templates.filter(
-    (template) => template.status !== "incompatible" && template.status !== "missing_source",
+    (template) =>
+      template.kind === "captured_template" &&
+      template.status !== "incompatible" &&
+      template.status !== "missing_source",
   );
 }
 
@@ -15,9 +18,7 @@ export function resolveSelectedTemplateId(
   const selectable = selectableTemplates(templates);
   if (!selectable.length) return null;
   if (storedId && selectable.some((template) => template.id === storedId)) return storedId;
-  const preferred = selectable.find(
-    (template) => template.is_default && template.status === "ready",
-  );
+  const preferred = selectable.find((template) => template.is_default);
   if (preferred) return preferred.id;
   const lastUsed = selectable
     .filter((template) => template.last_used_at)

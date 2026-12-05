@@ -30,6 +30,8 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/blob-report/
 frontend/coverage/
+postman/skills/
+.postman/skills.json
 storage/templates/*
 !storage/templates/.gitkeep
 .pytest_tmp*/

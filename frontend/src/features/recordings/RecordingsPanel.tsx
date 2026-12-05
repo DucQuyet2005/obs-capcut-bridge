@@ -24,7 +24,12 @@ const recordingSourceLabels: Record<RecordingSummary["source"], string> = {
   manual: "Manual",
 };
 
-type Props = { pollInterval?: number | false; compact?: boolean };
+type Props = {
+  pollInterval?: number | false;
+  compact?: boolean;
+  selectedRecordingId?: number | null;
+  onSelectionChange?: (id: number) => void;
+};
 
 function errorMessage(error: Error | null): string | null {
   if (!error) return null;
@@ -64,7 +69,12 @@ function RecordingCard({ recording }: { recording: RecordingSummary }) {
   );
 }
 
-export function RecordingsPanel({ pollInterval = false, compact = false }: Props) {
+export function RecordingsPanel({
+  pollInterval = false,
+  compact = false,
+  selectedRecordingId,
+  onSelectionChange,
+}: Props) {
   const queryClient = useQueryClient();
   const recordingsQuery = useQuery({
     queryKey: ["recordings"],
@@ -87,6 +97,7 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
       setActionError(null);
       setSelectedId(recording.id);
       storeSelectedRecordingId(recording.id);
+      onSelectionChange?.(recording.id);
       await queryClient.invalidateQueries({ queryKey: ["recordings"] });
     },
     onError: (error: Error) => setActionError(errorMessage(error)),
@@ -103,14 +114,15 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
     onError: (error: Error) => setActionError(errorMessage(error)),
   });
 
+  const activeId = selectedRecordingId === undefined ? selectedId : selectedRecordingId;
   const selection = useMemo(
     () =>
       resolveRecordingSelection(
         recordings,
-        selectedId === null ? readSelectedRecordingId() : String(selectedId),
+        activeId === null ? readSelectedRecordingId() : String(activeId),
         lastSeenObsId,
       ),
-    [recordings, selectedId, lastSeenObsId],
+    [recordings, activeId, lastSeenObsId],
   );
   const selectedRecording =
     recordings.find((recording) => recording.id === selection.selectedId) ?? null;
@@ -120,19 +132,21 @@ export function RecordingsPanel({ pollInterval = false, compact = false }: Props
 
   useEffect(() => {
     if (!recordingsQuery.isSuccess) return;
-    if (selection.selectedId !== null && selection.selectedId !== selectedId) {
+    if (selection.selectedId !== null && selection.selectedId !== activeId) {
       setSelectedId(selection.selectedId);
       storeSelectedRecordingId(selection.selectedId);
+      onSelectionChange?.(selection.selectedId);
     }
     if (selection.lastSeenObsId !== null && selection.lastSeenObsId !== lastSeenObsId) {
       setLastSeenObsId(selection.lastSeenObsId);
       storeLastSeenObsRecordingId(selection.lastSeenObsId);
     }
-  }, [recordingsQuery.isSuccess, selection, selectedId, lastSeenObsId]);
+  }, [recordingsQuery.isSuccess, selection, activeId, lastSeenObsId, onSelectionChange]);
 
   function selectRecording(id: number) {
     setSelectedId(id);
     storeSelectedRecordingId(id);
+    onSelectionChange?.(id);
   }
 
   function submitPath(event: FormEvent<HTMLFormElement>) {
