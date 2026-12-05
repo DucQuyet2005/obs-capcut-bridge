@@ -26,6 +26,23 @@ def system_status() -> SystemStatusResponse:
 
 
 def _pick_video() -> dict[str, str | None]:
+    if getattr(sys, "frozen", False):
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+        except ImportError:
+            return {"status": "unavailable"}
+        try:
+            root = tk.Tk()
+            root.withdraw()
+            path = filedialog.askopenfilename(
+                filetypes=[("Video files", "*.mkv *.mp4 *.mov *.flv *.ts"), ("All files", "*.*")]
+            )
+            root.destroy()
+            return {"path": path or None}
+        except (OSError, RuntimeError, tk.TclError):
+            return {"status": "unavailable"}
+
     script = """
 import json
 import tkinter as tk

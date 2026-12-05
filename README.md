@@ -48,4 +48,5 @@ Yêu cầu: Windows x64, CPython 3.11, uv, Bun 1.3+, Git. OBS, FFmpeg/ffprobe, C
 - Bật OBS WebSocket + đặt `OCCB_OBS_PASSWORD` trong `.env` (sao chép từ `.env.example`).
 - `scripts/dev.ps1`: hai server hot-reload (API 8765, Vite 5173).
 - `scripts/build.ps1` rồi `scripts/start.ps1`: app local do FastAPI phục vụ tại http://127.0.0.1:8765 (API docs ở `/docs`).
+- `scripts/package.ps1`: tạo gói Windows per-user trong `dist/OBS CapCut Bridge`; cài đặt, OBS dock, nâng cấp và gỡ xem [hướng dẫn Windows](docs/INSTALL_WINDOWS.md).
 - Thêm vào OBS: **Docks → Custom Browser Docks** → URL `http://127.0.0.1:8765/dock` (chi tiết ở [docs/OBS_INTEGRATION.md](docs/OBS_INTEGRATION.md)).

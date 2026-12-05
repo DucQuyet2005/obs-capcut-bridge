@@ -1,3 +1,4 @@
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -24,7 +25,9 @@ draft_watcher = DraftWatcher(settings)
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     configure_logging()
-    command.upgrade(Config("alembic.ini"), "head")
+    migration_config = Config(str(BACKEND_RESOURCES / "alembic.ini"))
+    migration_config.set_main_option("script_location", str(BACKEND_RESOURCES / "alembic"))
+    command.upgrade(migration_config, "head")
     application.state.obs_gateway = obs_gateway
     application.state.draft_watcher = draft_watcher
     capcut_worker = CapCutJobQueue(settings)
@@ -48,8 +51,13 @@ app.add_middleware(
 )
 install_exception_handlers(app)
 app.include_router(api_router, prefix="/api/v1")
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+if getattr(sys, "frozen", False):
+    BACKEND_RESOURCES = Path(sys._MEIPASS)
+    FRONTEND_DIST = BACKEND_RESOURCES / "frontend" / "dist"
+else:
+    PROJECT_ROOT = Path(__file__).resolve().parents[2]
+    BACKEND_RESOURCES = Path(__file__).resolve().parents[1]
+    FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 if FRONTEND_DIST.is_dir():
     if (FRONTEND_DIST / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")

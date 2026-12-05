@@ -12,7 +12,7 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 | 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2B | 🟡 Một phần — template capture, timeline clone, Start Editing cơ bản; chờ nghiệm thu CapCut thật (xem [plan 2C/3](plans/phase-02c-03-active-template-english-learning.md)) |
 | 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | 🟡 Đã triển khai worker/UIA fail-closed, verify, cancel/retry, recovery và fallback; automated tests + kiểm chứng live CapCut chưa chạy ([plan](plans/phase-04-capcut-ui-export.md)) |
 | 5 | Job UX & Library | Lịch sử có lọc/phân trang, video đã xác minh, mở artifact, tiến trình/thông báo | 3–4 | 🟡 Code đã triển khai; automated tests và kiểm thử Windows còn chờ ([plan](plans/phase-05-job-ux-library.md)) |
-| 6 | Đóng gói & triển khai | PyInstaller, tự khởi động, cài dock, doctor | 1–5 | ⬜ |
+| 6 | Đóng gói & triển khai | PyInstaller, cài per-user, tự khởi động tùy chọn, hướng dẫn OBS dock, doctor | 1–5 | 🟡 Code đã triển khai; kiểm thử gói cài đặt Windows còn chờ ([plan](plans/phase-06-windows-packaging.md)) |
 | 7 | TikTok Studio (tùy chọn) | Đăng bài, hẹn giờ | 4–5 | ⬜ |
 
 Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video) và rủi ro thấp, kiểm chứng được ngay; Phase 2 phải có trước Phase 3 vì clone cần bản phân tích/mapping; Phase 3 chạy trên file nên tất định và có giá trị sử dụng (draft sẵn sàng) trước khi chấp nhận rủi ro UI automation ở Phase 4. Phase 5 gom UX job sau khi pipeline ổn định, tránh viết lại.
@@ -61,7 +61,7 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Còn chờ**: backend/frontend automated tests; kiểm tra live trên Windows cho mở source, draft folder, export và export folder; xác nhận các flow cancel/retry, missing export và thông báo. Chi tiết và checklist tại [plan Phase 5](plans/phase-05-job-ux-library.md).
 
 ## Phase 6 — Đóng gói & triển khai
-PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Browser Dock, `doctor` mở rộng, hướng dẫn nâng cấp CapCut/OBS.
+**Trạng thái (2026-12-05): 🟡 Code đã triển khai; chưa nghiệm thu.** Đã build được PyInstaller one-folder trên môi trường Windows hiện tại; đã thêm cài per-user, startup tùy chọn, giữ `.env`/`storage` khi nâng cấp/gỡ mặc định, doctor và hướng dẫn OBS dock. Chưa chạy executable đã đóng gói, kiểm thử cài đặt/nâng cấp/startup/gỡ hoặc dock trên Windows. Chi tiết tại [plan Phase 6](plans/phase-06-windows-packaging.md).
 
 ## Phase 7 — TikTok Studio (tùy chọn)
 Đăng video, hẹn giờ; chỉ làm khi 1–5 ổn định; cần nghiên cứu cơ chế đăng bài riêng (không giả định API khả dụng).
