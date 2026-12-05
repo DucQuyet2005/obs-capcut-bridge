@@ -106,6 +106,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   /jobs:
+    get:
+      tags: [jobs]
+      operationId: listEditingJobs
+      summary: List paginated editing history and status counts
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [QUEUED, VALIDATING, CLONING_TEMPLATE, REPLACING_MEDIA, UPDATING_TIMELINE, OPENING_CAPCUT, EDITING, EXPORTING, VERIFYING_OUTPUT, WAITING_FOR_USER, COMPLETED, FAILED, CANCELLED]
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Newest-first editing job history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobHistory'
+        '422':
+          description: Invalid status or page parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       tags: [jobs]
       operationId: startEditing
@@ -311,6 +350,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /jobs/{jobId}/open:
+    post:
+      tags: [jobs]
+      operationId: openJobArtifact
+      summary: Open a known job artifact or its containing folder
+      description: |
+        The caller selects only an allowlisted artifact target. The application
+        resolves its path from the job record and opens it with the local Windows
+        shell. Arbitrary caller-supplied filesystem paths are never accepted.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [target]
+              properties:
+                target:
+                  type: string
+                  enum: [source, source_folder, draft_folder, output, output_folder]
+            examples:
+              openVerifiedOutput:
+                value:
+                  target: output
+      responses:
+        '200':
+          description: The selected local artifact was opened
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenArtifactResult'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The selected artifact is unavailable or not verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '501':
+          description: Opening local artifacts is supported on Windows only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The operating system could not open the artifact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exports:
+    get:
+      tags: [exports]
+      operationId: listVerifiedExports
+      summary: List paginated verified exports
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Newest-first verified exports only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportList'
+        '422':
+          description: Invalid page parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     TemplateId:
@@ -483,6 +614,143 @@ components:
         created_at:
           type: string
           format: date-time
+    JobHistory:
+      type: object
+      required: [status, items, total, limit, offset, counts]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobHistoryItem'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+        counts:
+          $ref: '#/components/schemas/JobCounts'
+    JobCounts:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+      description: Global count per job status, independent of the selected filter.
+    JobHistoryItem:
+      type: object
+      required: [id, status, progress, text_values, source_path, draft_path, candidate_path, output_path, cancel_requested, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [QUEUED, VALIDATING, CLONING_TEMPLATE, REPLACING_MEDIA, UPDATING_TIMELINE, WAITING_FOR_USER, OPENING_CAPCUT, EDITING, EXPORTING, VERIFYING_OUTPUT, COMPLETED, FAILED, CANCELLED]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        message:
+          type: string
+          nullable: true
+        recording_name:
+          type: string
+          nullable: true
+        template_name:
+          type: string
+          nullable: true
+        text_values:
+          type: object
+          additionalProperties:
+            type: string
+        source_path:
+          type: string
+        draft_path:
+          type: string
+          nullable: true
+        candidate_path:
+          type: string
+          nullable: true
+        output_path:
+          type: string
+          nullable: true
+        cancel_requested:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExportList:
+      type: object
+      required: [status, items, total, limit, offset]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerifiedExport'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    VerifiedExport:
+      type: object
+      required: [job_id, path, file_name, available, created_at]
+      properties:
+        job_id:
+          type: integer
+        path:
+          type: string
+        file_name:
+          type: string
+        recording_name:
+          type: string
+          nullable: true
+        template_name:
+          type: string
+          nullable: true
+        text_values:
+          type: object
+          additionalProperties:
+            type: string
+        available:
+          type: boolean
+        size_bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+    OpenArtifactResult:
+      type: object
+      required: [status, target]
+      properties:
+        status:
+          type: string
+          enum: [opened]
+        target:
+          type: string
+          enum: [source, source_folder, draft_folder, output, output_folder]
     TemplateDetail:
       type: object
       required: [id, name, status, version, mapping, warnings]

@@ -1,0 +1,30 @@
+$kind: http-request
+name: List verified exports
+description: Read only completed jobs whose output has passed MP4 verification.
+url: '{{baseUrl}}/exports?limit=25&offset=0'
+method: GET
+headers:
+  - key: Accept
+    value: application/json
+queryParams:
+  - key: limit
+    value: '25'
+  - key: offset
+    value: '0'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("export library contains only verified output records", function () {
+        pm.response.to.have.status(200);
+        const result = pm.response.json();
+        pm.expect(result.items).to.be.an("array");
+        pm.expect(result.total).to.be.a("number");
+        result.items.forEach((item) => {
+          pm.expect(item.path).to.be.a("string");
+          pm.expect(item.file_name).to.be.a("string");
+          pm.expect(item.available).to.be.a("boolean");
+        });
+      });
+settings: {}
+order: 6000

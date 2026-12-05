@@ -49,6 +49,67 @@ export type JobDetail = {
   error: { code: string; detail: string; retryable: boolean } | null;
   created_at: string;
 };
+export type JobStatus =
+  | "QUEUED"
+  | "VALIDATING"
+  | "CLONING_TEMPLATE"
+  | "REPLACING_MEDIA"
+  | "UPDATING_TIMELINE"
+  | "OPENING_CAPCUT"
+  | "EDITING"
+  | "EXPORTING"
+  | "VERIFYING_OUTPUT"
+  | "WAITING_FOR_USER"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+export type JobHistoryItem = {
+  id: number;
+  status: JobStatus;
+  progress: number;
+  message: string | null;
+  recording_name: string | null;
+  template_name: string | null;
+  text_values: Record<string, string>;
+  source_path: string;
+  draft_path: string | null;
+  candidate_path: string | null;
+  output_path: string | null;
+  cancel_requested: boolean;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type JobCounts = Partial<Record<JobStatus, number>>;
+export type JobHistory = {
+  status: string;
+  items: JobHistoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  counts: JobCounts;
+};
+export type VerifiedExport = {
+  job_id: number;
+  path: string;
+  file_name: string;
+  recording_name: string | null;
+  template_name: string | null;
+  text_values: Record<string, string>;
+  available: boolean;
+  size_bytes: number | null;
+  created_at: string;
+};
+export type ExportList = {
+  status: string;
+  items: VerifiedExport[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+export type OpenArtifactTarget =
+  "source" | "source_folder" | "draft_folder" | "output" | "output_folder";
+export type OpenArtifactResult = { status: "opened"; target: OpenArtifactTarget };
 export type RecordingScanResult = {
   status: string;
   added: number;

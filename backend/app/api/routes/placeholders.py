@@ -1,29 +1,36 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_database_session
 from app.api.schemas import (
+    ExportListResponse,
     JobDetail,
     JobListResponse,
-    JobSummary,
+    OpenJobArtifactRequest,
+    OpenJobArtifactResponse,
     StartEditingRequest,
     VerifyJobOutputRequest,
 )
+from app.domain.jobs import JobStatus
 from app.models import JobRecord
+from app.services.job_library import ArtifactOpenError, JobLibraryService
 from app.services.jobs import JobInputError, JobService
 
 router = APIRouter()
 
 
 @router.get("/jobs", response_model=JobListResponse)
-def jobs(session: Annotated[Session, Depends(get_database_session)]) -> JobListResponse:
-    records = session.scalars(select(JobRecord).order_by(JobRecord.created_at.desc())).all()
-    return JobListResponse(
-        status="ready", items=[JobSummary.model_validate(record) for record in records]
+def jobs(
+    session: Annotated[Session, Depends(get_database_session)],
+    status: JobStatus | None = None,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> JobListResponse:
+    return JobListResponse.model_validate(
+        JobLibraryService(session).list_jobs(status=status, limit=limit, offset=offset)
     )
 
 
@@ -111,10 +118,28 @@ async def retry_job(
         )
 
 
-@router.get("/exports")
-def exports() -> dict[str, object]:
-    return {
-        "status": "not_implemented",
-        "items": [],
-        "message": "Verified export discovery is not implemented.",
-    }
+@router.post("/jobs/{job_id}/open", response_model=OpenJobArtifactResponse)
+def open_job_artifact(
+    job_id: int,
+    payload: OpenJobArtifactRequest,
+    session: Annotated[Session, Depends(get_database_session)],
+) -> OpenJobArtifactResponse | JSONResponse:
+    try:
+        result = JobLibraryService(session).open_artifact(job_id, payload.target)
+        return OpenJobArtifactResponse(**result)
+    except ArtifactOpenError as error:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"code": error.code, "detail": str(error)},
+        )
+
+
+@router.get("/exports", response_model=ExportListResponse)
+def exports(
+    session: Annotated[Session, Depends(get_database_session)],
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> ExportListResponse:
+    return ExportListResponse.model_validate(
+        JobLibraryService(session).list_exports(limit=limit, offset=offset)
+    )

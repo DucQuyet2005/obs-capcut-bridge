@@ -18,6 +18,23 @@ def test_jobs_endpoint_reads_persistent_store() -> None:
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "ready"
     assert isinstance(response.json()["items"], list)
+    assert response.json()["total"] == 0
+    assert response.json()["counts"]["COMPLETED"] == 0
+
+
+def test_job_library_endpoints_validate_page_parameters() -> None:
+    with TestClient(app) as client:
+        invalid_jobs = client.get("/api/v1/jobs?limit=101")
+        exports = client.get("/api/v1/exports?limit=10&offset=0")
+    assert invalid_jobs.status_code == 422
+    assert exports.status_code == 200
+    assert exports.json() == {
+        "status": "ready",
+        "items": [],
+        "total": 0,
+        "limit": 10,
+        "offset": 0,
+    }
 
 
 def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> None:

@@ -11,7 +11,7 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 | 2B | Dynamic Template Management | Template generic (không hardcode loại video): inventory, fingerprint, phát hiện chủ động, đề xuất Save as Template/phiên bản, mặc định | 2 | ✅ [plan](plans/phase-02b-dynamic-template-management.md) |
 | 3 | Draft Clone + Start Editing | Spike tương thích; clone draft, thay media, retime; job + Start Editing; kết thúc ở "project ready" | 1, 2B | 🟡 Một phần — template capture, timeline clone, Start Editing cơ bản; chờ nghiệm thu CapCut thật (xem [plan 2C/3](plans/phase-02c-03-active-template-english-learning.md)) |
 | 4 | CapCut UI Automation + Export | Mở CapCut, export tự động, verify output, Cancel/Retry, fallback | 3 | 🟡 Đã triển khai worker/UIA fail-closed, verify, cancel/retry, recovery và fallback; automated tests + kiểm chứng live CapCut chưa chạy ([plan](plans/phase-04-capcut-ui-export.md)) |
-| 5 | Job UX & Library | Lịch sử, video đã xuất, mở video/thư mục/project, tiến trình hoàn chỉnh | 3–4 | ⬜ |
+| 5 | Job UX & Library | Lịch sử có lọc/phân trang, video đã xác minh, mở artifact, tiến trình/thông báo | 3–4 | 🟡 Code đã triển khai; automated tests và kiểm thử Windows còn chờ ([plan](plans/phase-05-job-ux-library.md)) |
 | 6 | Đóng gói & triển khai | PyInstaller, tự khởi động, cài dock, doctor | 1–5 | ⬜ |
 | 7 | TikTok Studio (tùy chọn) | Đăng bài, hẹn giờ | 4–5 | ⬜ |
 
@@ -55,7 +55,10 @@ Lý do thứ tự: Phase 1 là điểm vào của toàn bộ flow (dock + video)
 - **Điều kiện hoàn thành**: một job end-to-end ra MP4 đã verify trên CapCut thật; lỗi UI → `WAITING_FOR_USER`, không treo; Cancel/Retry/recovery không sửa nguồn hoặc template.
 
 ## Phase 5 — Job UX & Library
-Lịch sử job, danh sách video đã xuất, mở video/thư mục/project, Retry, thông báo; hoàn thiện trang quản trị.
+**Trạng thái (2026-12-05): 🟡 Đã triển khai code; chưa nghiệm thu.** Backend Ruff, frontend format/lint/typecheck/build, OpenAPI syntax lint, Postman collection lint và `git diff --check` đạt. Automated tests và kiểm thử mở file/folder trên Windows chưa chạy. Phase 4 cũng vẫn chờ automated tests và nghiệm thu CapCut thật.
+- **Mục tiêu**: lịch sử job dễ theo dõi, thư viện chỉ gồm MP4 đã xác minh, và thao tác mở artifact an toàn.
+- **Đã triển khai**: `GET /jobs` có lọc/trang/count; `GET /exports` chỉ liệt kê output đã xác minh; `POST /jobs/{id}/open` chỉ nhận target allowlist và tự tra đường dẫn từ DB; trang Overview, Jobs, Exports và Edit Video; tiến trình, cancel/retry, thông báo trong ứng dụng.
+- **Còn chờ**: backend/frontend automated tests; kiểm tra live trên Windows cho mở source, draft folder, export và export folder; xác nhận các flow cancel/retry, missing export và thông báo. Chi tiết và checklist tại [plan Phase 5](plans/phase-05-job-ux-library.md).
 
 ## Phase 6 — Đóng gói & triển khai
 PyInstaller, tự khởi động cùng Windows, hướng dẫn/cài Custom Browser Dock, `doctor` mở rộng, hướng dẫn nâng cấp CapCut/OBS.

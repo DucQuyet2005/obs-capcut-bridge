@@ -3,6 +3,10 @@ import { App } from "./app";
 import { DockPage } from "./features/dock/DockPage";
 import { RecordingsPanel } from "./features/recordings/RecordingsPanel";
 import { TemplatesPage } from "./features/templates/TemplatesPage";
+import { ExportsPage } from "./features/jobs/ExportsPage";
+import { JobsPage } from "./features/jobs/JobsPage";
+import { OverviewPage } from "./features/jobs/OverviewPage";
+import { EditingPage } from "./features/jobs/EditingPage";
 const root = createRootRoute({ component: Outlet });
 const admin = createRoute({
   getParentRoute: () => root,
@@ -21,15 +25,7 @@ const dock = createRoute({
 const home = createRoute({
   getParentRoute: () => admin,
   path: "/",
-  component: () => (
-    <main>
-      <h1>Dashboard</h1>
-      <p>
-        A local handoff from OBS recordings to CapCut Desktop. Choose a template and continue
-        editing there.
-      </p>
-    </main>
-  ),
+  component: OverviewPage,
 });
 const recordings = createRoute({
   getParentRoute: () => admin,
@@ -54,32 +50,17 @@ const templates = createRoute({
 const editing = createRoute({
   getParentRoute: () => admin,
   path: "/editing",
-  component: () => (
-    <main>
-      <h1>Edit Video</h1>
-      <p>Select a recording and template to prepare an editing job.</p>
-    </main>
-  ),
+  component: EditingPage,
 });
 const jobs = createRoute({
   getParentRoute: () => admin,
   path: "/jobs",
-  component: () => (
-    <main>
-      <h1>Editing jobs</h1>
-      <p>No editing jobs yet.</p>
-    </main>
-  ),
+  component: JobsPage,
 });
 const exportsRoute = createRoute({
   getParentRoute: () => admin,
   path: "/exports",
-  component: () => (
-    <main>
-      <h1>Exports</h1>
-      <p>Verified exports appear here.</p>
-    </main>
-  ),
+  component: ExportsPage,
 });
 const settings = createRoute({
   getParentRoute: () => admin,

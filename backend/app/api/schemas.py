@@ -58,14 +58,19 @@ class ObsStatusResponse(BaseModel):
     last_error: str | None
 
 
-class JobSummary(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class JobHistoryItem(BaseModel):
     id: int
     status: str
+    progress: int
+    message: str | None
+    recording_name: str | None
+    template_name: str | None
+    text_values: dict[str, str]
     source_path: str
-    template_path: str
     draft_path: str | None
+    candidate_path: str | None
     output_path: str | None
+    cancel_requested: bool
     error: str | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
@@ -73,7 +78,41 @@ class JobSummary(BaseModel):
 
 class JobListResponse(BaseModel):
     status: str
-    items: list[JobSummary]
+    items: list[JobHistoryItem]
+    total: int
+    limit: int
+    offset: int
+    counts: dict[str, int]
+
+
+class ExportSummary(BaseModel):
+    job_id: int
+    path: str
+    file_name: str
+    recording_name: str | None
+    template_name: str | None
+    text_values: dict[str, str]
+    available: bool
+    size_bytes: int | None
+    created_at: UtcDateTime
+
+
+class ExportListResponse(BaseModel):
+    status: str
+    items: list[ExportSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+class OpenJobArtifactRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    target: Literal["source", "source_folder", "draft_folder", "output", "output_folder"]
+
+
+class OpenJobArtifactResponse(BaseModel):
+    status: Literal["opened"] = "opened"
+    target: Literal["source", "source_folder", "draft_folder", "output", "output_folder"]
 
 
 class RecordingSummary(BaseModel):

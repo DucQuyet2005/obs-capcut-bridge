@@ -167,4 +167,5 @@ provisional and may need adjustment from live evidence:
 4. Run two real recordings (shorter and longer), verify timeline/text/font/music,
    output resolution/FPS/audio/duration, rejection of a bad MP4, idempotent retry,
    and source/template immutability. Save evidence and mark each gate.
-5. Only after automated and live gates pass, mark Phase 4 complete and commit it.
+5. Only after automated and live gates pass, mark Phase 4 accepted. Its current
+   implementation commit is `06cfc84`; that commit does not mean the phase passed testing.

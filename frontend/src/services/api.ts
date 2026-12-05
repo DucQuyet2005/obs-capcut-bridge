@@ -15,6 +15,10 @@ import type {
   TemplateSuggestionList,
   SuggestionScanResult,
   JobDetail,
+  JobHistory,
+  ExportList,
+  OpenArtifactTarget,
+  OpenArtifactResult,
 } from "../types/api";
 
 export type ApiError = Error & { code?: string; detail?: string };
@@ -82,6 +86,38 @@ export function startEditing(input: {
 
 export function getJob(jobId: number): Promise<JobDetail> {
   return request(`/jobs/${jobId}`);
+}
+
+export function getJobs(
+  params: {
+    status?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+): Promise<JobHistory> {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  query.set("limit", String(params.limit ?? 25));
+  query.set("offset", String(params.offset ?? 0));
+  return request(`/jobs?${query.toString()}`);
+}
+
+export function getExports(params: { limit?: number; offset?: number } = {}): Promise<ExportList> {
+  const query = new URLSearchParams({
+    limit: String(params.limit ?? 25),
+    offset: String(params.offset ?? 0),
+  });
+  return request(`/exports?${query.toString()}`);
+}
+
+export function openJobArtifact(
+  jobId: number,
+  target: OpenArtifactTarget,
+): Promise<OpenArtifactResult> {
+  return request(`/jobs/${jobId}/open`, {
+    method: "POST",
+    body: JSON.stringify({ target }),
+  });
 }
 
 export function verifyJobOutput(jobId: number, output_path: string): Promise<JobDetail> {

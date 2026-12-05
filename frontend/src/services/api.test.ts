@@ -4,10 +4,13 @@ import {
   cancelJob,
   getHealth,
   getJob,
+  getJobs,
+  getExports,
   getTemplates,
   importTemplate,
   retryJob,
   resolveApiBaseUrl,
+  openJobArtifact,
   updateTemplateMapping,
   verifyJobOutput,
 } from "./api";
@@ -115,6 +118,25 @@ describe("job API client", () => {
     expect(fetchMock.mock.calls[3][0]).toBe("/api/v1/jobs/9/retry");
     expect(fetchMock.mock.calls[3][1]).toMatchObject({
       headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/i) },
+    });
+  });
+
+  it("requests filtered history and verified exports, and opens only a named job target", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ status: "ready", items: [], total: 0 }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getJobs({ status: "COMPLETED", limit: 10, offset: 20 });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/jobs?status=COMPLETED&limit=10&offset=20");
+    await getExports({ limit: 10, offset: 20 });
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/exports?limit=10&offset=20");
+    await openJobArtifact(9, "draft_folder");
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/jobs/9/open");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body as string)).toEqual({
+      target: "draft_folder",
     });
   });
 });

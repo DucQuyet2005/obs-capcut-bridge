@@ -1,0 +1,30 @@
+$kind: http-request
+name: Open job artifact
+description: Open a job-owned artifact by allowlisted target; arbitrary paths are rejected.
+url: '{{baseUrl}}/jobs/:jobId/open'
+method: POST
+headers:
+  - key: Accept
+    value: application/json
+  - key: Content-Type
+    value: application/json
+pathVariables:
+  - key: jobId
+    value: '5401'
+    disabled: false
+    description: Existing editing job.
+body:
+  type: json
+  content: '{"target":"output"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("only a known job artifact is opened", function () {
+        pm.response.to.have.status(200);
+        const result = pm.response.json();
+        pm.expect(result.status).to.eql("opened");
+        pm.expect(result.target).to.eql("output");
+      });
+settings: {}
+order: 1000

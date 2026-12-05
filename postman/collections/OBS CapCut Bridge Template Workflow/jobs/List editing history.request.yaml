@@ -1,0 +1,28 @@
+$kind: http-request
+name: List editing history
+description: Read newest-first jobs, status counts, and a bounded history page.
+url: '{{baseUrl}}/jobs?limit=25&offset=0'
+method: GET
+headers:
+  - key: Accept
+    value: application/json
+queryParams:
+  - key: limit
+    value: '25'
+  - key: offset
+    value: '0'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("job history returns bounded rows and counts", function () {
+        pm.response.to.have.status(200);
+        const result = pm.response.json();
+        pm.expect(result.items).to.be.an("array");
+        pm.expect(result.total).to.be.a("number");
+        pm.expect(result.limit).to.eql(25);
+        pm.expect(result.offset).to.eql(0);
+        pm.expect(result.counts).to.be.an("object");
+      });
+settings: {}
+order: 1000
