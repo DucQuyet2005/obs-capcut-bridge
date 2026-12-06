@@ -165,22 +165,22 @@ class ObsWebSocketGateway:
         logger.info("Connected to OBS WebSocket at %s:%s", self.config.obs_host, self.config.obs_port)
 
     def _handle_record_state_changed(self, event: Any) -> None:
-        now = datetime.now(UTC)
         output_active = bool(getattr(event, "output_active", False))
         output_state = getattr(event, "output_state", None)
         output_path = getattr(event, "output_path", None)
         with self._lock:
             self._recording_active = output_active
-            self._last_event_at = now
-        if output_state != "OBS_WEBSOCKET_OUTPUT_STOPPED" or not isinstance(output_path, str):
-            return
-        path = output_path.strip()
-        if not path:
-            return
-        try:
-            self.on_recording_stopped(path)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("OBS recording callback failed (%s)", type(exc).__name__)
+        if output_state == "OBS_WEBSOCKET_OUTPUT_STOPPED" and isinstance(output_path, str):
+            path = output_path.strip()
+            if path:
+                try:
+                    self.on_recording_stopped(path)
+                except Exception as exc:  # noqa: BLE001
+                    logger.error("OBS recording callback failed (%s)", type(exc).__name__)
+        # Publish the event only after a stopped recording has been registered so
+        # dock clients that react to this timestamp see the completed DB update.
+        with self._lock:
+            self._last_event_at = datetime.now(UTC)
 
     @staticmethod
     def _is_auth_error(exc: Exception) -> bool:

@@ -8,6 +8,19 @@ export type RecordingSelection = {
   lastSeenObsId: number | null;
 };
 
+export function isNewStoppedRecordingEvent(
+  currentEventAt: string | null,
+  previousEventAt: string | null | undefined,
+  recordingActive: boolean,
+): boolean {
+  return Boolean(
+    previousEventAt !== undefined &&
+    currentEventAt &&
+    currentEventAt !== previousEventAt &&
+    !recordingActive,
+  );
+}
+
 export function newestRecording(recordings: RecordingSummary[]): RecordingSummary | null {
   return recordings.reduce<RecordingSummary | null>((newest, recording) => {
     if (!newest) return recording;
@@ -19,6 +32,7 @@ export function resolveRecordingSelection(
   recordings: RecordingSummary[],
   storedId: string | null,
   lastSeenObsId: number | null,
+  forceLatest = false,
 ): RecordingSelection {
   const newest = newestRecording(recordings);
   if (!newest) return { selectedId: null, lastSeenObsId: lastSeenObsId ?? 0 };
@@ -35,9 +49,11 @@ export function resolveRecordingSelection(
   return {
     // No last-seen marker means any stored id predates auto-selection (it was never a
     // deliberate choice), so the first observation selects the newest recording.
-    selectedId: hasNewObsEvent
-      ? currentMaxObsId
-      : ((isFirstObservation ? undefined : validStoredId) ?? newest.id),
+    selectedId: forceLatest
+      ? newest.id
+      : hasNewObsEvent
+        ? currentMaxObsId
+        : ((isFirstObservation ? undefined : validStoredId) ?? newest.id),
     lastSeenObsId:
       currentMaxObsId === null
         ? lastSeenObsId

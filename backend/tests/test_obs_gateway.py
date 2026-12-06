@@ -116,13 +116,21 @@ def test_auth_failed_state() -> None:
 
 def test_connected_and_stopped_event_calls_callback_once() -> None:
     events: list[object] = []
+    event_timestamps_seen_by_callback: list[object] = []
     request = FakeRequestClient()
     event = FakeEventClient()
 
     def factory(*_: object) -> tuple[FakeRequestClient, FakeEventClient]:
         return request, event
 
-    gateway = make_gateway(factory, events.append, heartbeat_seconds=0.5)
+    gateway_ref: list[ObsWebSocketGateway] = []
+
+    def on_stopped(path: str) -> None:
+        events.append(path)
+        event_timestamps_seen_by_callback.append(gateway_ref[0].status().last_event_at)
+
+    gateway = make_gateway(factory, on_stopped, heartbeat_seconds=0.5)
+    gateway_ref.append(gateway)
     gateway.start()
     try:
         wait_until(lambda: gateway.status().connected)
@@ -136,6 +144,7 @@ def test_connected_and_stopped_event_calls_callback_once() -> None:
             )
         )
         assert events == ["C:/videos/lesson.mkv"]
+        assert event_timestamps_seen_by_callback == [None]
         assert gateway.status().state == "connected"
         assert gateway.status().last_event_at is not None
     finally:

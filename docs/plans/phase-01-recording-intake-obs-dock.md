@@ -67,6 +67,7 @@ Tiêu chí 1–6 đạt + tài liệu đồng bộ; tiêu chí 7 đạt hoặc g
 
 ## Quy tắc chọn video trong dock (sau hotfix)
 - Video từ OBS event có id lớn hơn id `obs_event` đã thấy (localStorage `occb.lastSeenObsRecordingId`) được tự chọn.
+- Khi `/obs/status.last_event_at` đổi sang một sự kiện OBS đã dừng quay, dock tải lại danh sách recording rồi tự chọn file mới nhất. Sự kiện dừng mới được ưu tiên hơn lựa chọn video đã lưu và watermark cũ.
 - Lần quan sát đầu tiên (chưa có marker) chọn video mới nhất; id đã lưu từ code cũ không được coi là lựa chọn chủ động.
 - Lựa chọn thủ công được giữ cho tới khi có video `obs_event` mới hơn; Scan folders không đổi lựa chọn; Browse/Add chọn video vừa thêm.
 - Thời gian: API luôn trả UTC có múi giờ; dock hiển thị theo múi giờ local của Windows.

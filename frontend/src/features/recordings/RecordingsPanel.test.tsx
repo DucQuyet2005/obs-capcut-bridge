@@ -35,7 +35,10 @@ const recording = (id: number, source: RecordingSummary["source"]): RecordingSum
   updated_at: "2026-11-29T00:00:00Z",
 });
 
-function renderPanel(items: RecordingSummary[]): string {
+function renderPanel(
+  items: RecordingSummary[],
+  forceLatestRecordingEvent: string | null = null,
+): string {
   vi.mocked(useQuery).mockReturnValue({
     data: { status: "ready", items },
     isPending: false,
@@ -45,7 +48,11 @@ function renderPanel(items: RecordingSummary[]): string {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <RecordingsPanel pollInterval={3000} compact />
+      <RecordingsPanel
+        pollInterval={3000}
+        compact
+        forceLatestRecordingEvent={forceLatestRecordingEvent}
+      />
     </QueryClientProvider>,
   );
   client.clear();
@@ -81,6 +88,17 @@ describe("dock recording selection", () => {
     );
     expect(html).toContain("11.mkv");
     expect(html).toContain("OBS Event");
+    expect(html).toContain("Latest recording");
+  });
+
+  it("picks the latest recording when the dock receives a new stopped OBS event", () => {
+    const html = renderPanel(
+      [recording(11, "obs_event"), recording(10, "obs_event"), recording(8, "folder_scan")],
+      "2026-12-06T04:54:58Z",
+    );
+    expect(html).toContain(
+      'class="recording-choice selected" aria-pressed="true"><span class="recording-choice-name">11.mkv',
+    );
     expect(html).toContain("Latest recording");
   });
 });

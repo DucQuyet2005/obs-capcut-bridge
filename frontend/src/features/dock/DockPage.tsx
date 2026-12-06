@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLatestTemplate,
@@ -16,6 +16,7 @@ import {
 } from "../../services/api";
 import type { ObsStatus, TemplateSummary } from "../../types/api";
 import { RecordingsPanel } from "../recordings/RecordingsPanel";
+import { isNewStoppedRecordingEvent } from "../recordings/selection";
 import { SuggestionsPanel } from "../templates/SuggestionsPanel";
 import {
   resolveSelectedTemplateId,
@@ -366,6 +367,7 @@ export function TemplatePicker({
 export function DockPage() {
   const queryClient = useQueryClient();
   const [selectedRecordingId, setSelectedRecordingId] = useState<number | null>(null);
+  const [stoppedRecordingEvent, setStoppedRecordingEvent] = useState<string | null>(null);
   const obsQuery = useQuery({
     queryKey: ["obs-status"],
     queryFn: getObsStatus,
@@ -380,6 +382,20 @@ export function DockPage() {
     queryFn: getTemplates,
     refetchInterval: 5000,
   });
+  const lastObsEventAt = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const status = obsQuery.data;
+    if (!status) return;
+    const previousEventAt = lastObsEventAt.current;
+    lastObsEventAt.current = status.last_event_at;
+    if (
+      isNewStoppedRecordingEvent(status.last_event_at, previousEventAt, status.recording_active)
+    ) {
+      void queryClient
+        .invalidateQueries({ queryKey: ["recordings"] })
+        .then(() => setStoppedRecordingEvent(status.last_event_at));
+    }
+  }, [obsQuery.data, queryClient]);
 
   return (
     <main className="dock-main">
@@ -421,6 +437,7 @@ export function DockPage() {
         compact
         selectedRecordingId={selectedRecordingId}
         onSelectionChange={setSelectedRecordingId}
+        forceLatestRecordingEvent={stoppedRecordingEvent}
       />
 
       <SuggestionsPanel compact />

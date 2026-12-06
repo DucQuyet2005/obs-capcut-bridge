@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   addRecording,
   getRecordings,
@@ -29,6 +29,7 @@ type Props = {
   compact?: boolean;
   selectedRecordingId?: number | null;
   onSelectionChange?: (id: number) => void;
+  forceLatestRecordingEvent?: string | null;
 };
 
 function errorMessage(error: Error | null): string | null {
@@ -74,6 +75,7 @@ export function RecordingsPanel({
   compact = false,
   selectedRecordingId,
   onSelectionChange,
+  forceLatestRecordingEvent,
 }: Props) {
   const queryClient = useQueryClient();
   const recordingsQuery = useQuery({
@@ -86,6 +88,7 @@ export function RecordingsPanel({
   const [lastSeenObsId, setLastSeenObsId] = useState<number | null>(() =>
     readLastSeenObsRecordingId(),
   );
+  const handledStopEvent = useRef<string | null>(null);
   const [path, setPath] = useState("");
   const [pickerUnavailable, setPickerUnavailable] = useState(false);
   const [scanSummary, setScanSummary] = useState<string | null>(null);
@@ -115,14 +118,18 @@ export function RecordingsPanel({
   });
 
   const activeId = selectedRecordingId === undefined ? selectedId : selectedRecordingId;
+  const forceLatest = Boolean(
+    forceLatestRecordingEvent && forceLatestRecordingEvent !== handledStopEvent.current,
+  );
   const selection = useMemo(
     () =>
       resolveRecordingSelection(
         recordings,
         activeId === null ? readSelectedRecordingId() : String(activeId),
         lastSeenObsId,
+        forceLatest,
       ),
-    [recordings, activeId, lastSeenObsId],
+    [recordings, activeId, lastSeenObsId, forceLatest],
   );
   const selectedRecording =
     recordings.find((recording) => recording.id === selection.selectedId) ?? null;
@@ -132,6 +139,9 @@ export function RecordingsPanel({
 
   useEffect(() => {
     if (!recordingsQuery.isSuccess) return;
+    if (forceLatest && selection.selectedId !== null) {
+      handledStopEvent.current = forceLatestRecordingEvent ?? null;
+    }
     if (selection.selectedId !== null && selection.selectedId !== activeId) {
       setSelectedId(selection.selectedId);
       storeSelectedRecordingId(selection.selectedId);
@@ -141,7 +151,15 @@ export function RecordingsPanel({
       setLastSeenObsId(selection.lastSeenObsId);
       storeLastSeenObsRecordingId(selection.lastSeenObsId);
     }
-  }, [recordingsQuery.isSuccess, selection, activeId, lastSeenObsId, onSelectionChange]);
+  }, [
+    recordingsQuery.isSuccess,
+    selection,
+    activeId,
+    lastSeenObsId,
+    onSelectionChange,
+    forceLatest,
+    forceLatestRecordingEvent,
+  ]);
 
   function selectRecording(id: number) {
     setSelectedId(id);

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordingSummary } from "../../types/api";
 import {
   LAST_SEEN_OBS_RECORDING_ID_KEY,
+  isNewStoppedRecordingEvent,
   readLastSeenObsRecordingId,
   readSelectedRecordingId,
   resolveRecordingSelection,
@@ -36,6 +37,18 @@ const recording = (
 afterEach(() => vi.unstubAllGlobals());
 
 describe("recording selection", () => {
+  it("auto-selects the newest recording after a new OBS stop even when the stored watermark is current", () => {
+    const records = [recording(11), recording(10), recording(8, "folder_scan")];
+    expect(resolveRecordingSelection(records, "8", 11, true).selectedId).toBe(11);
+  });
+
+  it("detects only a changed OBS event that reports recording stopped", () => {
+    expect(isNewStoppedRecordingEvent("event-2", "event-1", false)).toBe(true);
+    expect(isNewStoppedRecordingEvent("event-2", "event-1", true)).toBe(false);
+    expect(isNewStoppedRecordingEvent("event-1", "event-1", false)).toBe(false);
+    expect(isNewStoppedRecordingEvent("event-2", undefined, false)).toBe(false);
+  });
+
   it("selects the newest on first load and baselines existing OBS ids", () => {
     expect(resolveRecordingSelection([recording(6), recording(4)], null, null)).toEqual({
       selectedId: 6,
