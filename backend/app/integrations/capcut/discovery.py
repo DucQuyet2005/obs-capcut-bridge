@@ -31,17 +31,27 @@ def _registry_executables() -> list[str]:
             winreg.HKEY_LOCAL_MACHINE,
             r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
         ),
-        (winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\App Paths\CapCut.exe"),
-        (winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\App Paths\CapCut.exe"),
+        (
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\App Paths\CapCut.exe",
+        ),
+        (
+            winreg.HKEY_LOCAL_MACHINE,
+            r"Software\Microsoft\Windows\CurrentVersion\App Paths\CapCut.exe",
+        ),
     )
     for hive, key_path in locations:
         try:
             with winreg.OpenKey(hive, key_path) as key:
                 subkey_count = winreg.QueryInfoKey(key)[0]
-                keys = [
-                    winreg.OpenKey(key, winreg.EnumKey(key, index))
-                    for index in range(subkey_count)
-                ] if "\\Uninstall" in key_path else [key]
+                keys = (
+                    [
+                        winreg.OpenKey(key, winreg.EnumKey(key, index))
+                        for index in range(subkey_count)
+                    ]
+                    if "\\Uninstall" in key_path
+                    else [key]
+                )
                 for candidate in keys:
                     try:
                         values: dict[str, str] = {}
@@ -97,9 +107,39 @@ def _running_executable() -> str | None:
     return path if result.returncode == 0 and path and Path(path).is_file() else None
 
 
+def _running_window_handle(exe_path: str) -> int | None:
+    try:
+        result = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                (
+                    "Get-Process -Name CapCut -ErrorAction SilentlyContinue | "
+                    "Where-Object { $_.Path -eq $env:OCCB_CAPCUT_EXE_PATH -and "
+                    "$_.MainWindowHandle -ne 0 } | "
+                    "Select-Object -First 1 -ExpandProperty MainWindowHandle"
+                ),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+            env={**os.environ, "OCCB_CAPCUT_EXE_PATH": exe_path},
+        )
+        handle = int(result.stdout.strip()) if result.returncode == 0 else 0
+        return handle if handle > 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def _common_executables() -> list[str]:
     candidates = [
-        Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "CapCut" / "Apps" / "CapCut.exe",
+        Path(os.environ.get("PROGRAMFILES", r"C:\Program Files"))
+        / "CapCut"
+        / "Apps"
+        / "CapCut.exe",
         Path(os.environ.get("LOCALAPPDATA", "")) / "CapCut" / "Apps" / "CapCut.exe",
         Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"))
         / "CapCut"
@@ -107,6 +147,63 @@ def _common_executables() -> list[str]:
         / "CapCut.exe",
     ]
     return [str(path) for path in candidates]
+
+
+def _shortcut_executables() -> list[str]:
+    if os.name != "nt":
+        return []
+    try:
+        result = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                (
+                    "$shell = New-Object -ComObject WScript.Shell; "
+                    "$roots = @([Environment]::GetFolderPath('Programs'), "
+                    "[Environment]::GetFolderPath('CommonPrograms')); "
+                    "@(Get-ChildItem -LiteralPath $roots -Filter '*CapCut*.lnk' -Recurse "
+                    "-ErrorAction SilentlyContinue | ForEach-Object { "
+                    "$shell.CreateShortcut($_.FullName).TargetPath }) | ConvertTo-Json -Compress"
+                ),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        paths = json.loads(result.stdout) if result.returncode == 0 else []
+        if isinstance(paths, str):
+            paths = [paths]
+        return [path for path in paths if isinstance(path, str)] if isinstance(paths, list) else []
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+
+
+def _installed_executable(candidate: str | None) -> str | None:
+    if not candidate:
+        return None
+    path = Path(candidate)
+    if path.name.casefold() != "capcut.exe":
+        path = path.parent / "CapCut.exe"
+    # The root executable is a launcher (version 1.0), not the installed UI version.
+    try:
+        versions = sorted(
+            (
+                folder
+                for folder in path.parent.iterdir()
+                if folder.is_dir() and _VERSION_PATTERN.fullmatch(folder.name)
+            ),
+            key=lambda folder: tuple(int(part) for part in folder.name.split(".")),
+            reverse=True,
+        )
+    except OSError:
+        versions = []
+    for executable in [*(folder / "CapCut.exe" for folder in versions), path]:
+        if executable.is_file():
+            return str(executable)
+    return None
 
 
 def _exe_version(exe_path: str | None) -> str | None:
@@ -141,10 +238,17 @@ def _exe_version(exe_path: str | None) -> str | None:
 def detect_capcut_exe(config: Settings = settings) -> str | None:
     configured = config.capcut_exe
     if configured and Path(configured).is_file():
-        return str(Path(configured))
-    for candidate in [*_registry_executables(), _running_executable(), *_common_executables()]:
-        if candidate and Path(candidate).is_file():
-            return candidate
+        return _installed_executable(configured)
+    for candidates in (
+        _registry_executables,
+        lambda: [_running_executable()],
+        _common_executables,
+        _shortcut_executables,
+    ):
+        for candidate in candidates():
+            executable = _installed_executable(candidate)
+            if executable:
+                return executable
     return None
 
 
@@ -221,9 +325,15 @@ def list_drafts(root: str | Path | None) -> DraftListing:
                     path=str(folder),
                     name=str(metadata.get("draft_name") or folder.name),
                     tm_duration=duration if isinstance(duration, (int, float)) else None,
-                    cover=(str(folder / str(metadata["draft_cover"])) if metadata.get("draft_cover") else (
-                        str(folder / "draft_cover.jpg") if (folder / "draft_cover.jpg").is_file() else None
-                    )),
+                    cover=(
+                        str(folder / str(metadata["draft_cover"]))
+                        if metadata.get("draft_cover")
+                        else (
+                            str(folder / "draft_cover.jpg")
+                            if (folder / "draft_cover.jpg").is_file()
+                            else None
+                        )
+                    ),
                     modified_at=modified,
                     empty=duration == 0 or not has_video,
                 )

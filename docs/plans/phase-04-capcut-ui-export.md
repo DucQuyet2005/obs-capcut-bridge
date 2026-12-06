@@ -11,6 +11,17 @@
 
 ## Product flow
 
+### Discovery fix — 2026-12-06
+
+The installed CapCut was moved to drive E, while its uninstall registry still pointed
+to drive C. Discovery now falls back to Windows Start Menu shortcuts, rejects the
+uninstaller as an application target, and resolves version directories before the
+root launcher (whose product version is only 1.0). Live discovery returns the actual
+4.6.0.37651808da1 UI executable. Live UIA attachment also exposed a helper-process
+selection bug: attachment now uses the visible window handle for the selected
+executable, and launch sets its working directory. The live CapCut window was
+successfully attached after this fix. Automated export calibration remains pending.
+
 1. The user chooses a recording, reusable template/version, and text, then presses
    **Start Editing**. That explicit action creates one idempotent job.
 2. Phase 3 clones the template into a new CapCut project. Its location is returned

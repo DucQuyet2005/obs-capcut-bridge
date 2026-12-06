@@ -101,6 +101,7 @@ def test_absent_drafts_reports_unavailable(tmp_path):
 
 
 def test_discovery_reports_absent_capcut_and_drafts(tmp_path, monkeypatch):
+    monkeypatch.setattr(discovery, "_shortcut_executables", list)
     monkeypatch.setattr(discovery, "_registry_executables", list)
     monkeypatch.setattr(discovery, "_running_executable", lambda: None)
     monkeypatch.setattr(discovery, "_common_executables", list)
@@ -110,6 +111,52 @@ def test_discovery_reports_absent_capcut_and_drafts(tmp_path, monkeypatch):
     assert result.state == "unavailable"
     assert not result.installed
     assert result.drafts_state == "unavailable"
+
+
+def test_shortcut_finds_moved_installation_and_uses_latest_ui_executable(tmp_path, monkeypatch):
+    root = tmp_path / "moved install"
+    root.mkdir()
+    (root / "CapCut.exe").touch()
+    for version in ("3.7.0.1358", "4.6.0.1754"):
+        folder = root / version
+        folder.mkdir()
+        (folder / "CapCut.exe").touch()
+    monkeypatch.setattr(discovery, "_registry_executables", lambda: [str(tmp_path / "uninst.exe")])
+    monkeypatch.setattr(discovery, "_running_executable", lambda: None)
+    monkeypatch.setattr(discovery, "_common_executables", list)
+    monkeypatch.setattr(discovery, "_shortcut_executables", lambda: [str(root / "CapCut.exe")])
+
+    assert discovery.detect_capcut_exe(Settings(_env_file=None)) == str(
+        root / "4.6.0.1754" / "CapCut.exe"
+    )
+
+
+def test_registry_uninstaller_is_never_returned_as_capcut(tmp_path):
+    uninstaller = tmp_path / "uninst.exe"
+    uninstaller.touch()
+    assert discovery._installed_executable(str(uninstaller)) is None
+
+
+def test_window_handle_probe_filters_the_selected_installation(monkeypatch):
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return subprocess.CompletedProcess(args, 0, stdout="327956", stderr="")
+
+    monkeypatch.setattr(discovery.subprocess, "run", fake_run)
+    assert discovery._running_window_handle("E:/CapCut/CapCut.exe") == 327956
+    assert "MainWindowHandle -ne 0" in calls[0][0][-1]
+    assert calls[0][1]["env"]["OCCB_CAPCUT_EXE_PATH"] == "E:/CapCut/CapCut.exe"
+
+
+def test_shortcut_probe_rejects_invalid_output(monkeypatch):
+    monkeypatch.setattr(
+        discovery.subprocess,
+        "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 0, stdout="invalid", stderr=""),
+    )
+    assert discovery._shortcut_executables() == []
 
 
 def test_drafts_root_prefers_draft_root_path_from_store(tmp_path, monkeypatch) -> None:

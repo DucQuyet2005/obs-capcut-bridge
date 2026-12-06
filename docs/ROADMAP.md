@@ -17,6 +17,8 @@ Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi
 
 ## Bản sửa dock và nhạc ngắn — 2026-12-06
 
+- Lỗi không tìm thấy CapCut: registry còn đường dẫn cũ ổ C, shortcut trỏ bản cài ổ E. Đã thêm dò shortcut Start Menu, phân biệt uninstaller/launcher với executable phiên bản thực tế. Dò trực tiếp xác nhận phiên bản 4.6.0.37651808da1; chưa nghiệm thu export tự động trong CapCut.
+
 - Lỗi chọn recording sau Stop: backend công bố `last_event_at` chỉ sau khi đã đăng ký video; dock nhận sự kiện stop mới, tải lại danh sách và chọn recording mới nhất. Đã có kiểm thử frontend/backend và smoke test trên bản cài với trạng thái OBS mô phỏng; vẫn cần người dùng xác nhận một lần bằng OBS thật.
 - Lỗi Start Editing khi nhạc ngắn hơn video: mapping `trim` nay tự lặp vùng nhạc đã chọn đến cuối video (hoặc cắt nếu nhạc dài hơn). Cách nối không có crossfade/beat matching. Đã thêm kiểm thử timeline; cần mở project sinh ra trong CapCut để nghiệm thu thực tế.
 

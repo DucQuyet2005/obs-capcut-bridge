@@ -10,7 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import Settings, settings
-from app.integrations.capcut.discovery import _exe_version, _running_executable, detect_capcut_exe
+from app.integrations.capcut.discovery import (
+    _exe_version,
+    _running_executable,
+    _running_window_handle,
+    detect_capcut_exe,
+)
 
 
 class CapCutAutomationError(RuntimeError):
@@ -99,7 +104,8 @@ class CapCutUiaAutomation:
             export_button.click()
         except Exception as exc:
             raise CapCutAutomationError(
-                "capcut_export_control_failed", "CapCut's named Export control could not be invoked."
+                "capcut_export_control_failed",
+                "CapCut's named Export control could not be invoked.",
             ) from exc
 
         dialog = self._wait_for_export_dialog(Desktop, request.timeout_seconds)
@@ -130,6 +136,9 @@ class CapCutUiaAutomation:
     @staticmethod
     def _connect_or_start(application_type, exe_path: str):
         try:
+            handle = _running_window_handle(exe_path)
+            if handle:
+                return application_type(backend="uia").connect(handle=handle, timeout=5)
             return application_type(backend="uia").connect(path=exe_path, timeout=5)
         except Exception:  # noqa: BLE001 - connection failures vary by pywinauto backend.
             running_path = _running_executable()
@@ -144,7 +153,9 @@ class CapCutUiaAutomation:
                     "CapCut is running but its UIA window could not be attached.",
                 )
             try:
-                return application_type(backend="uia").start(exe_path, timeout=30)
+                return application_type(backend="uia").start(
+                    exe_path, work_dir=str(Path(exe_path).parent), timeout=30
+                )
             except Exception as exc:
                 raise CapCutAutomationError(
                     "capcut_launch_failed", "CapCut could not be opened for this job."
@@ -195,7 +206,8 @@ class CapCutUiaAutomation:
             matches[0].click_input()
         except Exception as exc:
             raise CapCutAutomationError(
-                "capcut_project_open_failed", "The generated CapCut project card could not be opened."
+                "capcut_project_open_failed",
+                "The generated CapCut project card could not be opened.",
             ) from exc
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
