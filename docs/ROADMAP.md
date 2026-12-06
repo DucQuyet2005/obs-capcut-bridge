@@ -15,6 +15,11 @@ Kiểm tra tự động gần nhất: backend Ruff + 98 passed, 1 skipped; front
 
 Nguồn sự thật về tiến độ. Cập nhật cuối mỗi phase và mỗi khi trạng thái task đổi. Ký hiệu: ✅ xong và đã kiểm chứng · 🟡 xong một phần/chưa kiểm chứng thật · ⬜ chưa làm · 🚧 đang làm.
 
+## Bản sửa dock và nhạc ngắn — 2026-12-06
+
+- Lỗi chọn recording sau Stop: backend công bố `last_event_at` chỉ sau khi đã đăng ký video; dock nhận sự kiện stop mới, tải lại danh sách và chọn recording mới nhất. Đã có kiểm thử frontend/backend và smoke test trên bản cài với trạng thái OBS mô phỏng; vẫn cần người dùng xác nhận một lần bằng OBS thật.
+- Lỗi Start Editing khi nhạc ngắn hơn video: mapping `trim` nay tự lặp vùng nhạc đã chọn đến cuối video (hoặc cắt nếu nhạc dài hơn). Cách nối không có crossfade/beat matching. Đã thêm kiểm thử timeline; cần mở project sinh ra trong CapCut để nghiệm thu thực tế.
+
 ## Tổng quan phase
 | Phase | Tên | Mục tiêu | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|

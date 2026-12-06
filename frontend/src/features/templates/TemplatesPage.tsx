@@ -143,7 +143,7 @@ export function MappingEditor({
                 })
               }
             >
-              <option value="trim">Trim to video length</option>
+              <option value="trim">Fit video length (trim or repeat if short)</option>
               <option value="loop">Loop</option>
               <option value="stop">Stop when it ends</option>
               <option value="keep">Keep as in template</option>
@@ -610,7 +610,7 @@ export function TemplatesPage() {
                     setCaptureMusicPolicy(event.target.value as AudioRule["policy"])
                   }
                 >
-                  <option value="trim">Use once and end with the music</option>
+                  <option value="trim">Fit video length (repeat if the music is short)</option>
                   <option value="loop">Loop the music until the video ends</option>
                   <option value="stop">Stop music when it ends</option>
                 </select>

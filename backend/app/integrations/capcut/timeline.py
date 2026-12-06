@@ -318,7 +318,8 @@ def apply_mapping(
                 "audio_offset_unsupported",
                 "Background music must begin at timeline zero in this version.",
             )
-        if rule.get("policy") == "loop":
+        policy = rule.get("policy")
+        if policy == "loop" or (policy == "trim" and available < target_duration_us):
             repeats = math.ceil(target_duration_us / available)
             if repeats > 500:
                 raise TimelineApplyError(
@@ -340,12 +341,7 @@ def apply_mapping(
                 track["segments"].append(segment_copy)
                 cursor += piece
                 remaining -= piece
-        elif rule.get("policy") in ("trim", "stop"):
-            if available < target_duration_us:
-                raise TimelineApplyError(
-                    "music_shorter_than_video",
-                    f"Audio slot {slot_id} ends before the video; choose the explicit loop policy to fill the video duration.",
-                )
+        elif policy in ("trim", "stop"):
             duration = min(available, target_duration_us)
             source_range["duration"] = duration
             target_range["start"] = 0

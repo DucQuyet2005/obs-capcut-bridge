@@ -36,6 +36,34 @@ def test_apply_mapping_changes_only_detached_project_and_aligns_duration() -> No
     assert original == before
 
 
+def test_trim_policy_loops_short_music_to_fill_video_duration() -> None:
+    original = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    original["tracks"][2]["segments"][0]["source_timerange"] = {
+        "start": 0,
+        "duration": 10_000_000,
+    }
+    mapping = {
+        "main_video": {"slot_id": "video-1", "speed": 30},
+        "audio": [{"slot_id": "audio-1", "policy": "trim"}],
+    }
+
+    result, duration = apply_mapping(
+        original,
+        mapping,
+        video_path="C:/recordings/lesson.mp4",
+        source_duration_us=480_000_000,
+        text_values={},
+    )
+
+    segments = result["tracks"][2]["segments"]
+    assert duration == 16_000_000
+    assert [segment["target_timerange"]["duration"] for segment in segments] == [
+        10_000_000,
+        6_000_000,
+    ]
+    assert sum(segment["target_timerange"]["duration"] for segment in segments) == duration
+
+
 def test_keep_text_rule_does_not_require_a_submitted_value() -> None:
     original = json.loads(FIXTURE.read_text(encoding="utf-8"))
     original["tracks"][2]["segments"][0]["source_timerange"] = {

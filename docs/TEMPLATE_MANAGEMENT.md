@@ -37,6 +37,8 @@ Từ inventory, các **detector** (heuristic thay thế được, có `confidenc
 | `title_text` (text chính) | text có biến dạng **counter** (`<từ> <số>` → mẫu `Day {n}`) hoặc text đầu tiên | thành *variable* theo mapping |
 | `background_music` / `original_audio` | `audios.type == music / extract_music` | policy `trim|loop|stop|keep` |
 | `overlay/intro/outro/other` | segment còn lại | giữ nguyên; neo theo đầu/cuối/`span_main` (Phase 3) |
+
+Với `background_music`, `trim` căn nhạc theo thời lượng video: cắt bớt nếu nhạc dài hơn và lặp vùng nguồn đã chọn nếu nhạc ngắn hơn. `loop` cũng lặp nhạc ngắn; `stop` để phần video còn lại không có track nhạc này. Việc lặp chưa tạo crossfade hoặc khớp nhịp.
 Cảnh báo (warnings): `unverified_format_version`, `missing_media:<role>`, `multiple_video_candidates`, `no_video_track`, `cloud_template_not_materialized`, `contains_compound_clip` (nội dung bên trong không phân tích, giữ nguyên)…
 **Chưa hiểu** (đối tượng lạ, không xác định được `main_video`): trạng thái `needs_mapping` — người dùng chọn thủ công item làm media chính trong UI **một lần**; mọi item khác `keep_as_is`. Đây là phương án dự phòng cho preset/template chưa phân tích tự động.
 
