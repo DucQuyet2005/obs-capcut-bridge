@@ -38,6 +38,9 @@
   could not be read`. Governance lint also requires login. No cloud publish occurred.
 - Native folder dialog and actual CapCut export to the selected destination still
   require Windows acceptance. Browser testing used a mocked picker, not a native dialog.
+- Windows package built and the per-user installation was upgraded. The `.env`
+  hash was preserved; installed GET /settings/export returned the effective folder
+  and /dock returned HTTP 200 after restarting Bridge.
 
 ## Use
 
