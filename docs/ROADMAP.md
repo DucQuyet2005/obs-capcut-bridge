@@ -5,9 +5,10 @@
 Implemented shared Settings/dock export folder form, SQLite persistence, writable
 folder validation, direct MP4 destinations with collision suffixes, and destination
 pinning at Start Editing. New jobs ignore legacy template output_dir. Backend
-112 passed/1 skipped; frontend 43 passed and required checks passed. One mocked-API
-Edge interaction test passed. Standards/Spec review findings resolved. Native
-picker/live CapCut acceptance remains pending. See [plan](plans/default-export-folder.md).
+115 passed/1 skipped; frontend 43 passed and required checks passed. One mocked-API
+Edge interaction test passed. Standards/Spec review findings resolved. Packaged Windows
+folder picker open/select/cancel verified; live CapCut export acceptance remains pending.
+See [plan](plans/default-export-folder.md).
 
 ## Phase 4: live acceptance blocker — 2026-12-06
 
