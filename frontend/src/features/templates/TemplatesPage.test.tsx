@@ -38,7 +38,8 @@ describe("template mapping editor", () => {
     expect(html).toContain("Fit to template");
     expect(html).toContain("Export resolution");
     expect(html).toContain("Export fps");
-    expect(html).toContain("Output directory");
+    expect(html).toContain("Export folder is configured globally");
+    expect(html).not.toContain("Output directory");
     expect(html).toContain('role="alert"');
     expect(html).toContain("invalid_mapping: Mapping contains invalid or unknown fields.");
   });

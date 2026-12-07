@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.database import SessionLocal
 from app.main import app
 from app.models import JobRecord, RecordingRecord, TemplateRecord, TemplateVersionRecord
+from app.services.export_settings import save_export_folder
 from app.services.export_verification import ExportVerificationError
 from app.services.jobs import JobInputError, JobService
 
@@ -105,9 +106,17 @@ def test_start_is_idempotent_and_pins_template_inputs(tmp_path, monkeypatch) -> 
         session.commit()
 
         service = JobService(session)
+        export_folder = tmp_path / "exports"
+        export_folder.mkdir()
+        save_export_folder(session, str(export_folder))
         first = service.start(recording.id, template.id, 1, {"text-1": "Lesson 24"}, "retry-key")
+        changed_folder = tmp_path / "new-exports"
+        changed_folder.mkdir()
+        save_export_folder(session, str(changed_folder))
         again = service.start(recording.id, template.id, 1, {"text-1": "Lesson 24"}, "retry-key")
         assert first["id"] == again["id"]
+        assert first["candidate_path"] == str(export_folder / "Lesson 24.mp4")
+        assert again["candidate_path"] == first["candidate_path"]
         assert first["status"] == "QUEUED"
         assert first["template_version"] == 1
         assert first["text_values"] == {"text-1": "Lesson 24"}

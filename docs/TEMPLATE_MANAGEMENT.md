@@ -50,6 +50,11 @@ audio:        [ { slot_id, policy: trim|loop|stop|keep } ]
 fit_to_template: { policy: fail|trim|speed_adjust }
 export:       { resolution, fps, output_dir }
 ```
+
+Thư mục xuất của job mới dùng cài đặt chung **Default export folder** trong Settings
+hoặc dock OBS. `export.output_dir` cũ được giữ để đọc phiên bản template cũ, nhưng
+không còn quyết định thư mục của job mới. Đường dẫn đầy đủ được chốt khi Start Editing;
+đổi cài đặt sau đó chỉ ảnh hưởng job mới. Xem [kế hoạch](plans/default-export-folder.md).
 Mặc định được **suy ra từ phân tích**, không từ hằng số trong code; người dùng sửa một lần và lưu trong version. Version mới giữ lại mapping cũ nếu còn hợp lệ. (Mapping kiểu cũ `title/background_music` được tự chuyển đổi khi đọc.)
 
 ## 6. Template Fingerprint

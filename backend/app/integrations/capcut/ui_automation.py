@@ -37,7 +37,10 @@ class ExportRequest:
 
 def _safe_filename(value: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", value).strip(" .")
-    return cleaned[:120] or "CapCut Export"
+    cleaned = cleaned[:120].rstrip(" .") or "CapCut Export"
+    if re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", cleaned.split(".")[0], re.IGNORECASE):
+        cleaned = f"_{cleaned}"
+    return cleaned
 
 
 def build_output_path(

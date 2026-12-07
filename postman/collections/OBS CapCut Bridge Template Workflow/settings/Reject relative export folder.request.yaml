@@ -1,0 +1,19 @@
+$kind: http-request
+name: Reject relative export folder
+method: PUT
+url: "{{baseUrl}}/settings/export"
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {"output_dir": "relative-folder"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("invalid folder returns a clear error", function () {
+        pm.response.to.have.status(422);
+        pm.expect(pm.response.json().code).to.eql("export_folder_invalid");
+      });

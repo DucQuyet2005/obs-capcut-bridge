@@ -18,6 +18,7 @@ import type { ObsStatus, TemplateSummary } from "../../types/api";
 import { RecordingsPanel } from "../recordings/RecordingsPanel";
 import { isNewStoppedRecordingEvent } from "../recordings/selection";
 import { SuggestionsPanel } from "../templates/SuggestionsPanel";
+import { ExportFolderSettings } from "../settings/ExportFolderSettings";
 import {
   resolveSelectedTemplateId,
   readSelectedTemplateId,
@@ -439,6 +440,11 @@ export function DockPage() {
         onSelectionChange={setSelectedRecordingId}
         forceLatestRecordingEvent={stoppedRecordingEvent}
       />
+
+      <details>
+        <summary>Export folder settings</summary>
+        <ExportFolderSettings />
+      </details>
 
       <SuggestionsPanel compact />
 

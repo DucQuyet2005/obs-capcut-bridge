@@ -15,6 +15,7 @@ from app.integrations.capcut.catalog import CatalogError, register_draft
 from app.integrations.capcut.discovery import discover_drafts_root
 from app.integrations.capcut.draft_cloner import DraftCloneError, create_editing_draft
 from app.models import JobRecord, RecordingRecord, TemplateRecord, TemplateVersionRecord
+from app.services.export_settings import ExportFolderError, allocate_export_path
 from app.services.export_verification import ExportVerificationError, verify_export
 
 
@@ -150,6 +151,11 @@ class JobService:
         self.session.add(record)
         self.session.flush()
         job_id = record.id
+        try:
+            destination = allocate_export_path(self.session, job_id, display_name or template.name)
+        except ExportFolderError as exc:
+            self.session.rollback()
+            raise JobInputError("export_folder_invalid", str(exc)) from exc
         draft_path: Path | None = None
         try:
             root = discover_drafts_root(settings)
@@ -174,7 +180,7 @@ class JobService:
             record.status = JobStatus.QUEUED.value
             record.progress = 30
             record.draft_path = str(draft_path)
-            record.candidate_path = None
+            record.candidate_path = str(destination)
             record.output_path = None
             record.message = "Draft created. Waiting for the serialized CapCut export worker."
             template.last_used_at = now

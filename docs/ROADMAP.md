@@ -1,5 +1,23 @@
 # Roadmap
 
+## Default export folder — 2026-12-07
+
+Implemented shared Settings/dock export folder form, SQLite persistence, writable
+folder validation, direct MP4 destinations with collision suffixes, and destination
+pinning at Start Editing. New jobs ignore legacy template output_dir. Backend
+112 passed/1 skipped; frontend 43 passed and required checks passed. One mocked-API
+Edge interaction test passed. Standards/Spec review findings resolved. Native
+picker/live CapCut acceptance remains pending. See [plan](plans/default-export-folder.md).
+
+## Phase 4: live acceptance blocker — 2026-12-06
+
+CapCut discovery/attachment works, but unattended open/export does not: Home and
+Export QML controls expose no accessible names. The diagnostic clone was opened
+visually and one 720p/30fps MP4 with audio was produced; it fails the template's
+1080p requirement and is not a completed verified job. The requested fully hidden,
+single-output export with owned-instance closure requires an isolated Windows
+worker session/VM and further implementation. Phase 4 is not complete; see its plan.
+
 ## Rà soát thực tế 2026-12-06 (Phase 1–6)
 
 | Phase | Kết quả rà soát | Việc còn chờ nghiệm thu |

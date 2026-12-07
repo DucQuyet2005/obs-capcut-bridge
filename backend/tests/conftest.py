@@ -10,6 +10,7 @@ os.environ["OCCB_DRAFT_WATCH_SECONDS"] = "0"
 os.environ["OCCB_DATABASE_URL"] = f"sqlite:///{(TEST_ROOT / 'test.db').as_posix()}"
 os.environ["OCCB_RECORDING_DIRS"] = json.dumps([str(TEST_ROOT / "recordings")])
 os.environ["OCCB_TEMPLATES_STORAGE_DIR"] = str(TEST_ROOT / "templates")
+os.environ["OCCB_CAPCUT_OUTPUT_DIR"] = str(TEST_ROOT / "exports")
 os.environ["APPDATA"] = str(TEST_ROOT / "appdata")
 
 
@@ -20,6 +21,7 @@ from sqlalchemy import delete
 from alembic import command
 from app.database import SessionLocal
 from app.models import (
+    ApplicationSettingRecord,
     DraftObservationRecord,
     JobRecord,
     RecordingRecord,
@@ -33,6 +35,7 @@ from app.models import (
 def isolated_database() -> None:
     command.upgrade(Config("alembic.ini"), "head")
     with SessionLocal() as session:
+        session.execute(delete(ApplicationSettingRecord))
         session.execute(delete(TemplateSuggestionRecord))
         session.execute(delete(DraftObservationRecord))
         session.execute(delete(TemplateVersionRecord))

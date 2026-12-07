@@ -190,16 +190,7 @@ export function MappingEditor({
           }
         />
       </label>
-      <label>
-        Output directory
-        <input
-          value={form.export.output_dir ?? ""}
-          onChange={(event) =>
-            setForm({ ...form, export: { ...form.export, output_dir: event.target.value || null } })
-          }
-          placeholder="Default output folder"
-        />
-      </label>
+      <p>Export folder is configured globally in Settings or the recording dock.</p>
       {error && (
         <p className="inline-error" role="alert">
           {error}

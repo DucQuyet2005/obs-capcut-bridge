@@ -64,6 +64,7 @@ def test_worker_serially_exports_then_verifies_candidate(tmp_path: Path, monkeyp
             ),
             idempotency_key="worker-test-key",
             progress=30,
+            candidate_path=str(tmp_path / "pinned-folder" / "Pinned title.mp4"),
             created_at=now,
             updated_at=now,
         )
@@ -100,4 +101,5 @@ def test_worker_serially_exports_then_verifies_candidate(tmp_path: Path, monkeyp
         result = session.get(JobRecord, job_id)
         assert result.status == "COMPLETED"
         assert result.output_path == result.candidate_path
+        assert Path(result.output_path) == tmp_path / "pinned-folder" / "Pinned title.mp4"
         assert Path(result.output_path).is_file()

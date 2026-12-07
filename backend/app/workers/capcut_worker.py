@@ -200,7 +200,11 @@ class CapCutJobQueue:
                 project_name = str(meta.get("draft_name") or draft.name)
                 resolution = str(export.get("resolution", "1920x1080"))
                 fps = float(export.get("fps", 30))
-                output_path = build_output_path(job_id, project_name, export, self.config)
+                output_path = (
+                    Path(record.candidate_path)
+                    if record.candidate_path
+                    else build_output_path(job_id, project_name, export, self.config)
+                )
                 resolved_output = output_path.resolve()
                 if resolved_output == Path(record.source_path).resolve():
                     raise ValueError("export destination would overwrite the source recording")

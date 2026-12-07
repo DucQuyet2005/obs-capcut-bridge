@@ -11,6 +11,57 @@ tags:
   - name: templates
   - name: jobs
 paths:
+  /settings/export:
+    get:
+      operationId: getExportSettings
+      summary: Read the application-wide default export folder
+      responses:
+        '200':
+          description: Effective absolute output directory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportSettings'
+    put:
+      operationId: saveExportSettings
+      summary: Persist an existing writable absolute export folder for new jobs
+      description: Ignores template output_dir. Existing jobs keep pinned destinations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportSettings'
+      responses:
+        '200':
+          description: Saved folder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportSettings'
+        '422':
+          description: Invalid, missing, or unwritable directory (code and detail)
+        '503':
+          description: Settings could not be persisted (code and detail)
+  /system/pick-folder:
+    post:
+      operationId: pickExportFolder
+      summary: Show a local native folder dialog after an explicit user action
+      responses:
+        '200':
+          description: Selected path, null on cancellation, or unavailable status
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [path]
+                    properties:
+                      path: {type: string, nullable: true}
+                  - type: object
+                    required: [status]
+                    properties:
+                      status: {type: string, enum: [unavailable]}
   /templates/capture:
     post:
       tags: [templates]
@@ -459,6 +510,15 @@ components:
         type: integer
         minimum: 1
   schemas:
+    ExportSettings:
+      type: object
+      additionalProperties: false
+      required: [output_dir]
+      properties:
+        output_dir:
+          type: string
+          minLength: 1
+          maxLength: 2048
     TemplateCaptureRequest:
       type: object
       additionalProperties: false

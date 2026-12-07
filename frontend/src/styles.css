@@ -723,6 +723,7 @@ button:disabled {
   gap: 9px;
 }
 .template-picker label,
+.export-folder-settings label,
 .template-mapping label {
   display: grid;
   gap: 5px;
@@ -731,6 +732,7 @@ button:disabled {
 }
 .template-picker select,
 .template-picker input,
+.export-folder-settings input,
 .template-mapping input:not([type="checkbox"]),
 .template-mapping select {
   width: 100%;
@@ -1022,4 +1024,15 @@ button:disabled {
   color: inherit;
   padding: 9px 10px;
   font: inherit;
+}
+.export-folder-settings input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.export-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

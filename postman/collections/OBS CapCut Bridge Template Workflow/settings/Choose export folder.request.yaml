@@ -1,0 +1,19 @@
+$kind: http-request
+name: Choose export folder
+description: Interactive request; opens a native folder dialog on the local machine.
+method: POST
+url: "{{baseUrl}}/system/pick-folder"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("folder selection has an explicit outcome", function () {
+        pm.response.to.have.status(200);
+        const result = pm.response.json();
+        if (result.status) {
+          pm.expect(result.status).to.eql("unavailable");
+        } else {
+          pm.expect(result).to.have.property("path");
+          pm.expect(result.path === null || typeof result.path === "string").to.eql(true);
+        }
+      });

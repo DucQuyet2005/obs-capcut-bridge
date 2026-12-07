@@ -23,6 +23,18 @@ import type {
 
 export type ApiError = Error & { code?: string; detail?: string };
 
+export function getExportSettings(): Promise<{ output_dir: string }> {
+  return request("/settings/export");
+}
+
+export function saveExportSettings(output_dir: string): Promise<{ output_dir: string }> {
+  return request("/settings/export", { method: "PUT", body: JSON.stringify({ output_dir }) });
+}
+
+export function pickExportFolder(): Promise<PickVideoResult> {
+  return request("/system/pick-folder", { method: "POST" });
+}
+
 export function resolveApiBaseUrl(configuredUrl: string | undefined, pagePort: string): string {
   if (configuredUrl) return configuredUrl.replace(/\/$/, "");
   return pagePort === "5173" ? "http://127.0.0.1:8765/api/v1" : "/api/v1";

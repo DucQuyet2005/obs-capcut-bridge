@@ -1,0 +1,19 @@
+$kind: http-request
+name: Save export settings
+method: PUT
+url: "{{baseUrl}}/settings/export"
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {"output_dir": "{{exportFolder}}"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("export settings are available", function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().output_dir).to.be.a("string").and.not.empty;
+      });

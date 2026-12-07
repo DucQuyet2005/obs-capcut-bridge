@@ -7,6 +7,7 @@ import { ExportsPage } from "./features/jobs/ExportsPage";
 import { JobsPage } from "./features/jobs/JobsPage";
 import { OverviewPage } from "./features/jobs/OverviewPage";
 import { EditingPage } from "./features/jobs/EditingPage";
+import { ExportFolderSettings } from "./features/settings/ExportFolderSettings";
 const root = createRootRoute({ component: Outlet });
 const admin = createRoute({
   getParentRoute: () => root,
@@ -68,7 +69,7 @@ const settings = createRoute({
   component: () => (
     <main>
       <h1>Settings</h1>
-      <p>Configure local OBS and storage settings.</p>
+      <ExportFolderSettings />
     </main>
   ),
 });
