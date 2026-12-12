@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import uuid
@@ -10,6 +11,27 @@ from pathlib import Path
 from typing import Any
 
 from app.integrations.capcut.timeline import TimelineApplyError, apply_mapping
+
+GENERATED_MARKER = ".occb-generated"
+_INVALID_NAME = re.compile(r'[<>:"/\\|?*]|[\x00-\x1f]')
+
+
+def is_generated_draft(folder: Path, prefix: str = "") -> bool:
+    """True for projects created by this tool (marker file, or legacy name prefix)."""
+    if (folder / GENERATED_MARKER).exists():
+        return True
+    return bool(prefix) and folder.name.casefold().startswith(prefix.casefold())
+
+
+def _folder_name(drafts_root: Path, display_name: str | None, fallback: str) -> str:
+    base = _INVALID_NAME.sub("_", display_name or "").strip(" .")[:100].rstrip(" .")
+    if not base:
+        return fallback
+    name, counter = base, 1
+    while (drafts_root / name).exists():
+        counter += 1
+        name = f"{base} ({counter})"
+    return name
 
 
 class DraftCloneError(ValueError):
@@ -39,7 +61,9 @@ def create_editing_draft(
         raise DraftCloneError("recording_missing", "The selected recording is no longer available.")
     drafts_root.mkdir(parents=True, exist_ok=True)
     draft_id = str(uuid.uuid4()).upper()
-    draft_name = f"{name_prefix}{job_id}-{draft_id[:8]}"
+    draft_name = _folder_name(
+        drafts_root, display_name, f"{name_prefix}{job_id}-{draft_id[:8]}"
+    )
     destination = drafts_root / draft_name
     if destination.exists():
         raise DraftCloneError(
@@ -83,6 +107,7 @@ def create_editing_draft(
             }
         )
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        (staging / GENERATED_MARKER).write_text(str(job_id), encoding="utf-8")
         os.replace(staging, destination)
         return destination, draft_id, duration_us
     except Exception:

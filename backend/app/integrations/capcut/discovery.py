@@ -170,7 +170,7 @@ def _shortcut_executables() -> list[str]:
             ],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=20,
             check=False,
         )
         paths = json.loads(result.stdout) if result.returncode == 0 else []
@@ -235,10 +235,26 @@ def _exe_version(exe_path: str | None) -> str | None:
     return None
 
 
+def _exe_cache_file(config: Settings) -> Path | None:
+    if config.capcut_exe_cache == "off":
+        return None
+    if config.capcut_exe_cache != "auto":
+        return Path(config.capcut_exe_cache)
+    return Path(config.templates_storage_dir).resolve().parent / "capcut_exe.cache"
+
+
 def detect_capcut_exe(config: Settings = settings) -> str | None:
     configured = config.capcut_exe
     if configured and Path(configured).is_file():
         return _installed_executable(configured)
+    # A path that worked once survives slow/failed lookups (e.g. PowerShell at logon).
+    cache = _exe_cache_file(config)
+    try:
+        cached = _installed_executable(cache.read_text(encoding="utf-8").strip()) if cache else None
+    except OSError:
+        cached = None
+    if cached:
+        return cached
     for candidates in (
         _registry_executables,
         lambda: [_running_executable()],
@@ -248,6 +264,11 @@ def detect_capcut_exe(config: Settings = settings) -> str | None:
         for candidate in candidates():
             executable = _installed_executable(candidate)
             if executable:
+                try:
+                    if cache:
+                        cache.write_text(executable, encoding="utf-8")
+                except OSError:
+                    pass
                 return executable
     return None
 

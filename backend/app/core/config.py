@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     video_extensions: list[str] = [".mkv", ".mp4", ".mov", ".flv", ".ts"]
     cors_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
     capcut_exe: str | None = None
+    capcut_exe_cache: str = "auto"  # remembered CapCut path; "off" disables
     capcut_export_timeout_seconds: int = 1800
     capcut_output_dir: str = "../storage/exports"
     capcut_supported_ui_versions: list[str] = ["4.6.0.37651808da1"]

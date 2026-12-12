@@ -1,5 +1,9 @@
 # Roadmap
 
+## Tên project theo chữ đã nhập + nhớ đường dẫn CapCut — 2026-12-12
+
+Thư mục/tên project CapCut nay lấy đúng chữ nhập ở dock (ví dụ `Day 465`, trùng thì `Day 465 (2)`), không còn `OCCB-…`. Project do tool tạo được nhận diện bằng file `.occb-generated` (vẫn hiểu tiền tố cũ). Đường dẫn CapCut tìm được sẽ lưu ở `storage/capcut_exe.cache` (tắt: `OCCB_CAPCUT_EXE_CACHE=off`) và timeout dò shortcut tăng lên 20 giây, vì job 13 báo `capcut_not_found` khi khởi động. Backend 118 passed/1 skipped. **Chưa làm/chưa kiểm chứng**: mở CapCut nhanh hơn (khởi động lạnh đo được 7–26 s), mở project và Export tự động (Home/Export không có tên control; ô tìm kiếm Home nhận chữ qua UIA và lọc đúng 1 project, click mở project chưa xác nhận).
+
 ## Default export folder — 2026-12-07
 
 Implemented shared Settings/dock export folder form, SQLite persistence, writable

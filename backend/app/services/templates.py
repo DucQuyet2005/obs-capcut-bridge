@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings
 from app.integrations.capcut.discovery import discover_capcut, discover_drafts_root, list_drafts
+from app.integrations.capcut.draft_cloner import is_generated_draft
 from app.integrations.capcut.draft_reader import analyze, load_draft
 from app.integrations.capcut.models import DraftAnalysis, DraftInfo
 from app.models import TemplateRecord, TemplateVersionRecord
@@ -632,7 +633,7 @@ class TemplateService:
             (
                 item
                 for item in listing.drafts
-                if not item.empty and not Path(item.path).name.casefold().startswith(prefix)
+                if not item.empty and not is_generated_draft(Path(item.path), prefix)
             ),
             None,
         )

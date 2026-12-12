@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings
 from app.integrations.capcut.discovery import discover_drafts_root, list_drafts
+from app.integrations.capcut.draft_cloner import is_generated_draft
 from app.integrations.capcut.draft_reader import analyze, load_draft
 from app.integrations.capcut.fingerprint import similarity
 from app.models import (
@@ -69,7 +70,7 @@ class TemplateSuggestionService:
         touched: set[int] = set()
         for draft in listing.drafts:
             folder = Path(draft.path)
-            if draft.empty or folder.name.casefold().startswith(prefix):
+            if draft.empty or is_generated_draft(folder, prefix):
                 counts["skipped"] += 1
                 continue
             content_file = folder / "draft_content.json"
