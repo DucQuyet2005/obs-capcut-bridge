@@ -34,6 +34,40 @@ def _folder_name(drafts_root: Path, display_name: str | None, fallback: str) -> 
     return name
 
 
+def _main_video_path(content: dict[str, Any], mapping: dict[str, Any]) -> str | None:
+    slot = str(mapping.get("main_video", {}).get("slot_id"))
+    for item in content.get("materials", {}).get("videos", []):
+        if isinstance(item, dict) and str(item.get("id")) == slot:
+            return item.get("path") or None
+    return None
+
+
+def _relink_media(
+    meta: dict[str, Any], folder: Path, old: str | None, new: str, duration_us: int
+) -> None:
+    """Point CapCut's own media lists at the new recording (else it shows 'Link media')."""
+    if not old:
+        return
+    old_fwd, new_fwd = old.replace("\\", "/"), new.replace("\\", "/")
+    old_name, new_name = Path(old_fwd).name, Path(new_fwd).name
+    for group in meta.get("draft_materials") or []:
+        for item in group.get("value") or [] if isinstance(group, dict) else []:
+            if isinstance(item, dict) and str(item.get("file_Path", "")).replace("\\", "/") == old_fwd:
+                item["file_Path"] = new_fwd
+                item["extra_info"] = new_name
+                item["duration"] = duration_us
+                if isinstance(item.get("roughcut_time_range"), dict):
+                    item["roughcut_time_range"]["duration"] = duration_us
+    for tmp in folder.glob("*.tmp"):
+        try:
+            text = tmp.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        updated = text.replace(old_fwd, new_fwd).replace(old_name, new_name)
+        if updated != text:
+            tmp.write_text(updated, encoding="utf-8")
+
+
 class DraftCloneError(ValueError):
     def __init__(self, code: str, detail: str) -> None:
         super().__init__(detail)
@@ -74,6 +108,8 @@ def create_editing_draft(
         shutil.copytree(package_path, staging, dirs_exist_ok=True)
         content_path = staging / "draft_content.json"
         content = json.loads(content_path.read_text(encoding="utf-8-sig"))
+        old_video = _main_video_path(content, mapping)
+        new_video = str(recording_path.resolve())
         try:
             content, duration_us = apply_mapping(
                 content,
@@ -106,6 +142,8 @@ def create_editing_draft(
                 "tm_draft_modified": int(datetime.now(UTC).timestamp() * 1_000_000),
             }
         )
+        _relink_media(meta, staging, old_video, new_video, source_duration_us)
+        (staging / "draft_content.json.bak").unlink(missing_ok=True)
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         (staging / GENERATED_MARKER).write_text(str(job_id), encoding="utf-8")
         os.replace(staging, destination)

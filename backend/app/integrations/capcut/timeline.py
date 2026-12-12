@@ -5,6 +5,7 @@ import math
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Any
 
 
@@ -204,6 +205,8 @@ def apply_mapping(
         ) from exc
     target_duration_us = _frame_aligned_duration(source_duration_us, speed, fps)
     video_material["path"] = video_path
+    video_material["material_name"] = Path(video_path).name
+    video_material["duration"] = int(source_duration_us)
     source_range = segment.get("source_timerange")
     target_range = segment.get("target_timerange")
     if not isinstance(source_range, dict) or not isinstance(target_range, dict):

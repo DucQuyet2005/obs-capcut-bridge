@@ -1,5 +1,9 @@
 # Roadmap
 
+## Mở project qua Home + sửa "Link media" — 2026-12-12
+
+Thử trên CapCut thật (4.6.0): (1) khởi động có hộp thoại *Version update* che Home — driver nay đóng nó; (2) cây UIA không có tên nhưng có **class** ổn định: `HomePageOpenProjectItem`, `ExportButton`, `MainWindow_*`; ô tìm kiếm Home (`Edit`) nhận chữ qua UIA và lọc đúng project; click thẻ mở được editor (~15 s; tiêu đề cửa sổ chỉ là "CapCut"); (3) **nguyên nhân Link media**: bản clone còn tên/độ dài/đường dẫn video cũ trong `materials.videos[].material_name/duration`, `draft_meta_info.json → draft_materials` và `template-2.tmp`; cloner nay cập nhật cả ba và bỏ `draft_content.json.bak` của template. Driver mở project bằng lọc tên + kiểm tra thư mục đĩa (số thẻ khớp, project mới nhất) và dừng với `capcut_media_missing` nếu CapCut vẫn báo Link media. Nút Export bấm qua class `ExportButton`. Backend 120 passed/1 skipped. **Chưa xác minh**: sau bản sửa CapCut có thật sự hết báo Link media không (lần thử bị lẫn vì CapCut tự khôi phục project cũ và người dùng đang dùng máy); hộp thoại Export chưa khảo sát nên tự động export vẫn dừng ở `WAITING_FOR_USER`. CapCut đóng êm mất ~20–30 s và có thể tự mở lại project gần nhất khi khởi động.
+
 ## Tên project theo chữ đã nhập + nhớ đường dẫn CapCut — 2026-12-12
 
 Thư mục/tên project CapCut nay lấy đúng chữ nhập ở dock (ví dụ `Day 465`, trùng thì `Day 465 (2)`), không còn `OCCB-…`. Project do tool tạo được nhận diện bằng file `.occb-generated` (vẫn hiểu tiền tố cũ). Đường dẫn CapCut tìm được sẽ lưu ở `storage/capcut_exe.cache` (tắt: `OCCB_CAPCUT_EXE_CACHE=off`) và timeout dò shortcut tăng lên 20 giây, vì job 13 báo `capcut_not_found` khi khởi động. Backend 118 passed/1 skipped. **Chưa làm/chưa kiểm chứng**: mở CapCut nhanh hơn (khởi động lạnh đo được 7–26 s), mở project và Export tự động (Home/Export không có tên control; ô tìm kiếm Home nhận chữ qua UIA và lọc đúng 1 project, click mở project chưa xác nhận).

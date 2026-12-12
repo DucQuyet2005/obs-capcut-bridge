@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -92,19 +94,21 @@ class CapCutUiaAutomation:
 
         app = self._connect_or_start(Application, exe_path)
         window = self._main_window(app)
-        self._open_exact_project(window, request)
+        window = self._open_exact_project(window, request)
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
         set_project_opened()
 
-        export_button = self._named_control(window, "Button", {"export"})
+        export_button = next(
+            (c for c in self._descendants(window) if "ExportButton" in self._class_name(c)), None
+        )
         if export_button is None:
             raise CapCutAutomationError(
                 "capcut_export_control_unavailable",
                 "CapCut does not expose a named Export button in its current UI.",
             )
         try:
-            export_button.click()
+            export_button.iface_invoke.Invoke()
         except Exception as exc:
             raise CapCutAutomationError(
                 "capcut_export_control_failed",
@@ -164,63 +168,138 @@ class CapCutUiaAutomation:
                     "capcut_launch_failed", "CapCut could not be opened for this job."
                 ) from exc
 
-    @staticmethod
-    def _main_window(app):
-        try:
-            window = app.top_window()
-            if not window.exists(timeout=2) or not window.is_visible():
-                raise RuntimeError("window unavailable")
-            return window
-        except Exception as exc:
-            raise CapCutAutomationError(
-                "capcut_window_unavailable", "The CapCut window could not be identified."
-            ) from exc
+    @classmethod
+    def _main_window(cls, app):
+        """Return CapCut's Home or editor window, closing start-up dialogs on the way."""
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            try:
+                windows = app.windows()
+            except Exception:  # noqa: BLE001 - windows may appear/disappear while starting.
+                windows = []
+            for window in windows:
+                kind = cls._class_name(window)
+                if "UpdateDialog" in kind:
+                    with suppress(Exception):
+                        window.close()
+                elif ("HomePage" in kind or "MainWindow" in kind) and cls._descendants(window):
+                    return window
+            time.sleep(0.5)
+        raise CapCutAutomationError(
+            "capcut_window_unavailable", "The CapCut window could not be identified."
+        )
 
-    def _open_exact_project(self, window, request: ExportRequest) -> None:
-        title = self._window_title(window).casefold()
-        expected = request.project_name.casefold()
-        if expected and expected in title:
-            return
-        if title and "capcut" not in title and "home" not in title:
+    def _open_exact_project(self, window, request: ExportRequest):
+        """Open the generated project from Home by filtering on its unique name."""
+        if "MainWindow" in self._class_name(window):
             raise CapCutAutomationError(
                 "capcut_session_ambiguous",
-                "CapCut already has a different project open; it was left untouched.",
+                "CapCut already has a project open; it was left untouched.",
             )
-        matches = []
-        for item in self._descendants(window):
-            name = self._control_name(item).casefold()
-            if name != expected:
-                continue
-            target = item
-            for _ in range(5):
-                if self._control_type(target) in {"Button", "ListItem", "Pane", "Custom"}:
-                    matches.append(target)
-                    break
-                try:
-                    target = target.parent()
-                except Exception:  # noqa: BLE001 - stale UIA element may not have a parent.
-                    break
-        if len(matches) != 1:
+        edits = [c for c in self._descendants(window) if self._control_type(c) == "Edit"]
+        if len(edits) != 1:
             raise CapCutAutomationError(
-                "capcut_project_card_unavailable",
-                "CapCut did not expose one unique UIA project card for the generated draft.",
+                "capcut_search_unavailable", "CapCut's Home search box could not be identified."
             )
         try:
-            matches[0].click_input()
+            edits[0].iface_value.SetValue(request.project_name)
+        except Exception as exc:
+            raise CapCutAutomationError(
+                "capcut_search_unavailable", "CapCut's Home search box rejected the project name."
+            ) from exc
+        expected = self._expected_matches(request)
+        cards: list = []
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
+            cards = [
+                c
+                for c in self._descendants(window)
+                if "HomePageOpenProjectItem" in self._class_name(c)
+            ]
+            if len(cards) == expected:
+                break
+        if expected == 0 or len(cards) != expected or not self._is_newest(request):
+            raise CapCutAutomationError(
+                "capcut_project_card_unavailable",
+                "CapCut did not show exactly the generated project after filtering by its name.",
+            )
+        # Home lists newest first; the generated project is the newest match.
+        cards.sort(key=lambda c: (c.element_info.rectangle.top, c.element_info.rectangle.left))
+        try:
+            window.set_focus()
+            cards[0].click_input()
         except Exception as exc:
             raise CapCutAutomationError(
                 "capcut_project_open_failed",
                 "The generated CapCut project card could not be opened.",
             ) from exc
-        deadline = time.monotonic() + 60
+        return self._wait_for_editor(window)
+
+    @classmethod
+    def _wait_for_editor(cls, home):
+        deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
-            if request.project_name.casefold() in self._window_title(window).casefold():
-                return
+            editor = cls._find_by_class(home, "MainWindow")
+            if editor is not None:
+                if any("Relink" in cls._class_name(c) for c in cls._descendants(editor)):
+                    raise CapCutAutomationError(
+                        "capcut_media_missing",
+                        "CapCut reports the recording as missing (Link media dialog).",
+                    )
+                return editor
             time.sleep(0.5)
         raise CapCutAutomationError(
             "capcut_project_identity_unconfirmed",
-            "CapCut did not confirm the generated project identity after opening it.",
+            "CapCut did not open the generated project in time.",
         )
+
+    @classmethod
+    def _find_by_class(cls, window, fragment: str):
+        try:
+            from pywinauto import Desktop
+
+            pid = window.process_id()
+            for candidate in Desktop(backend="uia").windows():
+                if candidate.process_id() == pid and fragment in cls._class_name(candidate):
+                    return candidate
+        except Exception:  # noqa: BLE001 - UIA provider errors are build dependent.
+            return None
+        return None
+
+    @staticmethod
+    def _sibling_drafts(request: ExportRequest) -> list[Path]:
+        query = request.project_name.casefold()
+        found = []
+        for folder in request.draft_path.parent.iterdir():
+            meta = folder / "draft_meta_info.json"
+            if not meta.is_file():
+                continue
+            try:
+                name = str(json.loads(meta.read_text(encoding="utf-8-sig")).get("draft_name", ""))
+            except (OSError, ValueError):
+                continue
+            if query in name.casefold():
+                found.append(folder)
+        return found
+
+    @classmethod
+    def _expected_matches(cls, request: ExportRequest) -> int:
+        try:
+            return len(cls._sibling_drafts(request))
+        except OSError:
+            return 0
+
+    @classmethod
+    def _is_newest(cls, request: ExportRequest) -> bool:
+        try:
+            newest = max(
+                cls._sibling_drafts(request),
+                key=lambda f: (f / "draft_meta_info.json").stat().st_mtime_ns,
+            )
+        except (OSError, ValueError):
+            return False
+        return newest.resolve() == request.draft_path.resolve()
 
     def _wait_for_export_dialog(self, desktop_type, timeout_seconds: int):
         deadline = time.monotonic() + min(timeout_seconds, 60)
@@ -340,6 +419,13 @@ class CapCutUiaAutomation:
     def _control_type(control) -> str:
         try:
             return str(control.element_info.control_type or "")
+        except Exception:  # noqa: BLE001 - UIA provider errors are build dependent.
+            return ""
+
+    @staticmethod
+    def _class_name(control) -> str:
+        try:
+            return str(control.element_info.class_name or "")
         except Exception:  # noqa: BLE001 - UIA provider errors are build dependent.
             return ""
 
