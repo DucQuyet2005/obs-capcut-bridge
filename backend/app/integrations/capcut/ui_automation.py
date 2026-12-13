@@ -562,21 +562,29 @@ def _post_click(handle: int, control) -> None:
 
 
 class _Veil:
-    """Keep every CapCut window transparent and at the bottom while a job drives it.
+    """Keep every CapCut window invisible while a job drives it.
 
-    CapCut has no headless export, so its windows must exist; this keeps them off the
-    user's view and restores them (without activating) when the job ends.
+    CapCut has no headless export, so its windows must exist. A WinEvent hook makes
+    each CapCut top-level window fully transparent and click-through the moment it is
+    created (before it is first shown), sends it to the bottom, and hands the
+    foreground back if CapCut takes it. A slow poll backs the hook up. On exit the
+    surviving windows (only after a failure) are restored behind other windows.
     """
+
+    _CREATE, _SHOW, _FOREGROUND = 0x8000, 0x8002, 0x0003
 
     def __init__(self) -> None:
         import threading
 
         self._stop = threading.Event()
+        self._ready = threading.Event()
         self._seen: set[int] = set()
+        self.error: Exception | None = None
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def __enter__(self):
         self._thread.start()
+        self._ready.wait(2)
         return self
 
     def __exit__(self, *_):
@@ -592,30 +600,120 @@ class _Veil:
 
     def _loop(self) -> None:
         import ctypes
+        import threading
         from ctypes import wintypes
 
         user32 = ctypes.windll.user32
         user32.GetWindowLongW.restype = ctypes.c_long
+        pids = _capcut_pids()
+        foreground = user32.GetForegroundWindow()
+
+        def owner(handle) -> int:
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+            return pid.value
+
+        others: set[int] = set()  # cache: system-wide hooks fire for every process
+
+        def is_capcut(pid: int) -> bool:
+            if pid in pids:
+                return True
+            if pid in others:
+                return False
+            if _process_name(pid) == "capcut.exe":
+                pids.add(pid)
+                return True
+            others.add(pid)
+            return False
+
+        def apply(handle) -> None:
+            # Cross-process style changes are synchronous: a busy (starting) CapCut
+            # would block the hook thread, so each window is handled on its own thread.
+            try:
+                style = user32.GetWindowLongW(handle, -20)
+                # WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
+                user32.SetWindowLongW(handle, -20, style | 0x00080000 | 0x00000020 | 0x08000000)
+                user32.SetLayeredWindowAttributes(handle, 0, 0, 2)  # alpha 0
+                user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x4013)  # bottom, async, no activate
+            except Exception as exc:  # noqa: BLE001 - never break the veil.
+                self.error = exc
+
+        def hide(handle) -> None:
+            if handle in self._seen or user32.GetWindowLongW(handle, -16) & 0x40000000:  # WS_CHILD
+                return
+            self._seen.add(handle)
+            threading.Thread(target=apply, args=(handle,), daemon=True).start()
+
+        Proc = ctypes.WINFUNCTYPE(
+            None,
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.HWND,
+            wintypes.LONG,
+            wintypes.LONG,
+            wintypes.DWORD,
+            wintypes.DWORD,
+        )
+
+        @Proc
+        def on_event(_hook, event, handle, id_object, id_child, _thread, _time):
+            nonlocal foreground
+            if not handle or id_object != 0 or id_child != 0:
+                return
+            capcut = is_capcut(owner(handle))
+            if event == self._FOREGROUND:
+                if capcut and foreground and user32.IsWindow(foreground):
+                    user32.SetForegroundWindow(foreground)  # give focus back to the user
+                elif not capcut:
+                    foreground = handle
+            if capcut:
+                hide(handle)
 
         @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         def visit(handle, _):
-            if handle in self._seen or not user32.IsWindowVisible(handle):
-                return True
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
-            if pid.value in pids:
-                style = user32.GetWindowLongW(handle, -20)
-                user32.SetWindowLongW(handle, -20, style | 0x00080000)  # WS_EX_LAYERED
-                user32.SetLayeredWindowAttributes(handle, 0, 0, 2)  # fully transparent
-                user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x0013)  # bottom, no move/size/activate
-                self._seen.add(handle)
+            if user32.IsWindowVisible(handle) and is_capcut(owner(handle)):
+                hide(handle)
             return True
 
-        while not self._stop.is_set():
-            pids = _capcut_pids()
-            if pids:
-                user32.EnumWindows(visit, 0)
-            self._stop.wait(0.1)
+        hooks = [
+            user32.SetWinEventHook(self._CREATE, self._SHOW, 0, on_event, 0, 0, 0),
+            user32.SetWinEventHook(self._FOREGROUND, self._FOREGROUND, 0, on_event, 0, 0, 0),
+        ]
+        user32.EnumWindows(visit, 0)
+        self._ready.set()
+        message = wintypes.MSG()
+        last_poll = time.monotonic()
+        try:
+            while not self._stop.is_set():
+                user32.MsgWaitForMultipleObjects(0, None, False, 50, 0x04FF)  # QS_ALLINPUT
+                while user32.PeekMessageW(ctypes.byref(message), 0, 0, 0, 1):  # PM_REMOVE
+                    user32.TranslateMessage(ctypes.byref(message))
+                    user32.DispatchMessageW(ctypes.byref(message))
+                if time.monotonic() - last_poll > 0.5:
+                    user32.EnumWindows(visit, 0)
+                    last_poll = time.monotonic()
+        finally:
+            for hook in hooks:
+                if hook:
+                    user32.UnhookWinEvent(hook)
+
+
+def _process_name(pid: int) -> str:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    try:
+        buffer = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(1024)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return Path(buffer.value).name.casefold()
+        return ""
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def _capcut_pids() -> set[int]:

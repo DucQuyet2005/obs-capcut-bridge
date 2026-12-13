@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-13 — Che CapCut bằng WinEvent hook (giảm nhấp nháy)
+
+- Nguyên nhân còn nhấp nháy: cơ chế che cũ quét 100 ms/lần nên cửa sổ mới (khởi động, Export, chọn thư mục, Home khi đóng) kịp hiện; ngoài ra đổi style cửa sổ khác tiến trình là lời gọi đồng bộ, CapCut đang khởi động làm treo luồng che.
+- Đã triển khai: `SetWinEventHook` (CREATE/SHOW/FOREGROUND) che cửa sổ ngay khi tạo; mỗi cửa sổ xử lý ở luồng riêng (không chặn hook); cache PID không phải CapCut; WS_EX_TRANSPARENT|NOACTIVATE để không nhận chuột/focus; trả foreground nếu CapCut giành.
+- Đo live khởi động nguội: 97 cửa sổ được che, foreground không đổi; còn ~12 mẫu (lấy mẫu ~20 ms) cửa sổ chưa kịp trong suốt trong lúc CapCut khởi động bận — chưa đạt 0 tuyệt đối.
+
 ## 2026-12-13 — Export thẳng vào thư mục, tự đóng CapCut, thông báo thành công
 
 - Nguyên nhân `PermissionError` (job 20): CapCut export xong nhưng vẫn giữ MP4 (màn Share "Generating"), lệnh chuyển file khỏi thư mục staging bị WinError 32. File thật đã được tạo.
