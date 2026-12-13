@@ -93,7 +93,15 @@ class CapCutUiaAutomation:
                 "Install the optional Windows CapCut automation dependencies to enable export.",
             ) from exc
 
-        app = self._connect_or_start(Application, exe_path)
+        with _Veil():
+            return self._run(
+                Application, exe_path, request, set_project_opened, set_exporting, is_cancelled
+            )
+
+    def _run(
+        self, application_type, exe_path, request, set_project_opened, set_exporting, is_cancelled
+    ):
+        app = self._connect_or_start(application_type, exe_path)
         window = self._main_window(app)
         window = self._open_exact_project(window, request)
         if is_cancelled():
@@ -112,13 +120,12 @@ class CapCutUiaAutomation:
                 "export_staging_not_empty", "The job's export staging folder is not empty."
             )
         self._choose_folder(dialog, staging)
-        self._choose_resolution(window, dialog, request.resolution)
+        # Resolution/FPS stay as CapCut remembers them; ffprobe verifies them afterwards.
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
         buttons = self._bottom_buttons(dialog)
         try:
-            self._bring_to_front(dialog.handle)
-            buttons[0].click_input()
+            _post_click(dialog.handle, buttons[0])
         except Exception as exc:
             raise CapCutAutomationError(
                 "capcut_export_start_failed", "CapCut could not start the export."
@@ -150,9 +157,15 @@ class CapCutUiaAutomation:
                     "CapCut is running but its UIA window could not be attached.",
                 )
             try:
-                return application_type(backend="uia").start(
-                    exe_path, work_dir=str(Path(exe_path).parent), timeout=30
+                import subprocess
+
+                startup = subprocess.STARTUPINFO()
+                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startup.wShowWindow = 4  # SW_SHOWNOACTIVATE: do not steal focus
+                process = subprocess.Popen(
+                    [exe_path], cwd=str(Path(exe_path).parent), startupinfo=startup
                 )
+                return application_type(backend="uia").connect(process=process.pid, timeout=30)
             except Exception as exc:
                 raise CapCutAutomationError(
                     "capcut_launch_failed", "CapCut could not be opened for this job."
@@ -217,8 +230,7 @@ class CapCutUiaAutomation:
         # Home lists newest first; the generated project is the newest match.
         cards.sort(key=lambda c: (c.element_info.rectangle.top, c.element_info.rectangle.left))
         try:
-            self._bring_to_front(window.handle)
-            cards[0].click_input()
+            _post_click(window.handle, cards[0])
         except CapCutAutomationError:
             raise
         except Exception as exc:
@@ -305,25 +317,6 @@ class CapCutUiaAutomation:
     # Export dialog (CapCut 4.6): a top-level "Export" window whose controls have no
     # names, so they are located by class and layout. The folder picker is a standard
     # Windows dialog and is driven by its named controls.
-    _RESOLUTIONS = ("854x480", "1280x720", "1920x1080", "2560x1440", "3840x2160")
-
-    @staticmethod
-    def _bring_to_front(handle: int) -> None:
-        import ctypes
-
-        user32 = ctypes.windll.user32
-        if user32.GetForegroundWindow() == handle:
-            return
-        user32.ShowWindow(handle, 6)  # minimise, then restore: lets us take the foreground
-        time.sleep(0.4)
-        user32.ShowWindow(handle, 9)
-        user32.SetForegroundWindow(handle)
-        time.sleep(0.8)
-        if user32.GetForegroundWindow() != handle:
-            raise CapCutAutomationError(
-                "capcut_focus_unavailable", "CapCut could not be brought to the foreground."
-            )
-
     @staticmethod
     def _top_window(pid: int, title: str, class_name: str | None = None) -> int | None:
         import ctypes
@@ -372,8 +365,7 @@ class CapCutUiaAutomation:
                 "capcut_export_control_unavailable", "CapCut's Export button was not found."
             )
         try:
-            self._bring_to_front(window.handle)
-            export_button.click_input()  # UIA Invoke is accepted but ignored by CapCut.
+            _post_click(window.handle, export_button)  # UIA Invoke is ignored by CapCut.
         except CapCutAutomationError:
             raise
         except Exception as exc:
@@ -415,8 +407,7 @@ class CapCutUiaAutomation:
                 "capcut_export_folder_unavailable", "The export folder button was not found."
             )
         try:
-            self._bring_to_front(dialog.handle)
-            pickers[0].click_input()
+            _post_click(dialog.handle, pickers[0])
         except Exception as exc:
             raise CapCutAutomationError(
                 "capcut_export_folder_unavailable", "The export folder button could not be clicked."
@@ -448,51 +439,6 @@ class CapCutUiaAutomation:
         raise CapCutAutomationError(
             "capcut_export_folder_unavailable", "The export folder dialog did not accept the path."
         )
-
-    def _choose_resolution(self, window, dialog, resolution: str) -> None:
-        if resolution not in self._RESOLUTIONS:
-            raise CapCutAutomationError(
-                "capcut_export_resolution_unavailable",
-                f"Export resolution {resolution} is not offered by CapCut.",
-            )
-        combos = sorted(
-            (c for c in self._descendants(dialog) if "VEComboBox" in self._class_name(c)),
-            key=lambda c: c.element_info.rectangle.top,
-        )
-        if not combos:
-            raise CapCutAutomationError(
-                "capcut_export_resolution_unavailable", "The resolution selector was not found."
-            )
-        try:
-            self._bring_to_front(dialog.handle)
-            combos[0].click_input()
-            items: list = []
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline and len(items) != len(self._RESOLUTIONS):
-                time.sleep(0.4)
-                popups = [
-                    c
-                    for root in (window, dialog)
-                    for c in self._descendants(root)
-                    if "LVPopupWindow" in self._class_name(c)
-                ]
-                items = sorted(
-                    (
-                        c
-                        for popup in popups
-                        for c in self._descendants(popup)
-                        if self._control_type(c) == "Text"
-                    ),
-                    key=lambda c: c.element_info.rectangle.top,
-                )
-            if len(items) != len(self._RESOLUTIONS):
-                raise RuntimeError("unexpected resolution list")
-            items[self._RESOLUTIONS.index(resolution)].click_input()
-            time.sleep(0.5)
-        except Exception as exc:
-            raise CapCutAutomationError(
-                "capcut_export_resolution_unavailable", "The export resolution could not be set."
-            ) from exc
 
     @staticmethod
     def _wait_for_export(staging: Path, timeout_seconds: int) -> Path:
@@ -557,3 +503,111 @@ class CapCutUiaAutomation:
             return str(window.window_text() or "")
         except Exception:  # noqa: BLE001 - UIA provider errors are build dependent.
             return ""
+
+
+def _post_click(handle: int, control) -> None:
+    """Click a control by posting mouse messages to its window: no cursor, no focus."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    rect = control.element_info.rectangle
+    point = wintypes.POINT((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2)
+    if not user32.ScreenToClient(handle, ctypes.byref(point)):
+        raise OSError("window unavailable")
+    position = (point.y << 16) | (point.x & 0xFFFF)
+    for message, keys in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):  # move, down, up
+        user32.PostMessageW(handle, message, keys, position)
+        time.sleep(0.05)
+
+
+class _Veil:
+    """Keep every CapCut window transparent and at the bottom while a job drives it.
+
+    CapCut has no headless export, so its windows must exist; this keeps them off the
+    user's view and restores them (without activating) when the job ends.
+    """
+
+    def __init__(self) -> None:
+        import threading
+
+        self._stop = threading.Event()
+        self._seen: set[int] = set()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_):
+        import ctypes
+
+        self._stop.set()
+        self._thread.join(timeout=2)
+        user32 = ctypes.windll.user32
+        for handle in self._seen:
+            if user32.IsWindow(handle):
+                user32.SetLayeredWindowAttributes(handle, 0, 255, 2)
+        return False
+
+    def _loop(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.GetWindowLongW.restype = ctypes.c_long
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def visit(handle, _):
+            if handle in self._seen or not user32.IsWindowVisible(handle):
+                return True
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+            if pid.value in pids:
+                style = user32.GetWindowLongW(handle, -20)
+                user32.SetWindowLongW(handle, -20, style | 0x00080000)  # WS_EX_LAYERED
+                user32.SetLayeredWindowAttributes(handle, 0, 0, 2)  # fully transparent
+                user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x0013)  # bottom, no move/size/activate
+                self._seen.add(handle)
+            return True
+
+        while not self._stop.is_set():
+            pids = _capcut_pids()
+            if pids:
+                user32.EnumWindows(visit, 0)
+            self._stop.wait(0.1)
+
+
+def _capcut_pids() -> set[int]:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("usage", wintypes.DWORD),
+            ("pid", wintypes.DWORD),
+            ("heap", ctypes.c_void_p),
+            ("module", wintypes.DWORD),
+            ("threads", wintypes.DWORD),
+            ("parent", wintypes.DWORD),
+            ("priority", ctypes.c_long),
+            ("flags", wintypes.DWORD),
+            ("exe", ctypes.c_wchar * 260),
+        ]
+
+    entry = Entry()
+    entry.size = ctypes.sizeof(Entry)
+    found: set[int] = set()
+    try:
+        ok = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while ok:
+            if entry.exe.casefold() == "capcut.exe":
+                found.add(entry.pid)
+            ok = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return found

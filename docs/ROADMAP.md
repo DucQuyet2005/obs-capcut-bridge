@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-13 — Export chạy nền, không hiện lên màn hình
+
+- Nguyên nhân `capcut_export_resolution_unavailable`: popup chọn độ phân giải là cửa sổ Qt tự đóng khi CapCut không active, nên không chọn được; đồng thời yêu cầu mới là không được hiện gì lên màn hình sau Start Editing.
+- Đã triển khai: mọi click gửi bằng PostMessage vào cửa sổ (không di chuột, không đổi foreground — đã thử live với nút thư mục); trong suốt job, một luồng nền làm mọi cửa sổ CapCut trong suốt (alpha 0) và đẩy xuống dưới, khôi phục khi xong; CapCut được khởi chạy SW_SHOWNOACTIVATE. Bỏ bước chọn độ phân giải: giữ thiết lập CapCut nhớ (720P/30fps như các video cũ), ffprobe kiểm theo template; template trên máy dev đổi export sang 1280x720.
+- Giới hạn: lúc CapCut khởi động có thể nhấp nháy <0,1 s trước khi bị che; chưa nghiệm thu end-to-end.
+
 ## 2026-12-13 — Tự động export qua hộp thoại Export (đã khảo sát UIA live)
 
 - Nguyên nhân `capcut_export_dialog_unavailable`: nút `ExportButton` nhận UIA Invoke nhưng CapCut bỏ qua; `set_focus` không giành được foreground nên click rơi sang cửa sổ khác; code cũ tìm hộp thoại/ô theo tên trong khi CapCut 4.6 không đặt tên control.
