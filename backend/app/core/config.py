@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     capcut_exe_cache: str = "auto"  # remembered CapCut path; "off" disables
     capcut_export_timeout_seconds: int = 1800
     capcut_output_dir: str = "../storage/exports"
-    capcut_supported_ui_versions: list[str] = ["4.6.0.37651808da1"]
+    capcut_supported_ui_versions: list[str] = ["4.6.0.37651808da1", "4.6.0.1754"]
     capcut_drafts_root: str | None = None
     generated_draft_prefix: str = "OCCB-"
     verified_format_versions: list[str] = ["119.0.0"]

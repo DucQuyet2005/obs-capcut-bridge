@@ -220,7 +220,7 @@ def _exe_version(exe_path: str | None) -> str | None:
             ],
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=20,
             check=False,
             env={**os.environ, "OCCB_CAPCUT_EXE_PATH": exe_path},
         )

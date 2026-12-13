@@ -1,5 +1,10 @@
 # Roadmap
 
+## 2026-12-13 — Sửa `capcut_ui_version_unsupported` (WAITING_FOR_USER 90%)
+
+- Nguyên nhân: lệnh đọc ProductVersion của CapCut.exe quá timeout 3 s, code rơi về tên thư mục (`4.6.0.1754`) không có trong danh sách cho phép (`4.6.0.37651808da1`), nên driver từ chối chạy.
+- Đã sửa: timeout 20 s; danh sách mặc định chấp nhận cả hai dạng của cùng bản 4.6.0. Chưa nghiệm thu: hộp thoại Export vẫn chưa khảo sát UIA, bước cấu hình export còn dựa tên control và có thể dừng ở `capcut_export_dialog_unavailable`.
+
 ## Mở project qua Home + sửa "Link media" — 2026-12-12
 
 Thử trên CapCut thật (4.6.0): (1) khởi động có hộp thoại *Version update* che Home — driver nay đóng nó; (2) cây UIA không có tên nhưng có **class** ổn định: `HomePageOpenProjectItem`, `ExportButton`, `MainWindow_*`; ô tìm kiếm Home (`Edit`) nhận chữ qua UIA và lọc đúng project; click thẻ mở được editor (~15 s; tiêu đề cửa sổ chỉ là "CapCut"); (3) **nguyên nhân Link media**: bản clone còn tên/độ dài/đường dẫn video cũ trong `materials.videos[].material_name/duration`, `draft_meta_info.json → draft_materials` và `template-2.tmp`; cloner nay cập nhật cả ba và bỏ `draft_content.json.bak` của template. Driver mở project bằng lọc tên + kiểm tra thư mục đĩa (số thẻ khớp, project mới nhất) và dừng với `capcut_media_missing` nếu CapCut vẫn báo Link media. Nút Export bấm qua class `ExportButton`. Backend 120 passed/1 skipped. **Chưa xác minh**: sau bản sửa CapCut có thật sự hết báo Link media không (lần thử bị lẫn vì CapCut tự khôi phục project cũ và người dùng đang dùng máy); hộp thoại Export chưa khảo sát nên tự động export vẫn dừng ở `WAITING_FOR_USER`. CapCut đóng êm mất ~20–30 s và có thể tự mở lại project gần nhất khi khởi động.
