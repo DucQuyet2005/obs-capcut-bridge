@@ -22,7 +22,9 @@ def test_saved_folder_persists_between_sessions(tmp_path):
         assert get_export_folder(session) == str(tmp_path.resolve())
 
 
-@pytest.mark.parametrize("value", ["relative/folder", "  ", "~unknown-export-user", "C:/bad\x00folder"])
+@pytest.mark.parametrize(
+    "value", ["relative/folder", "  ", "~unknown-export-user", "C:/bad\x00folder"]
+)
 def test_invalid_folder_does_not_replace_saved_setting(tmp_path, value):
     with SessionLocal() as session:
         save_export_folder(session, str(tmp_path))
@@ -77,3 +79,21 @@ def test_folder_picker_cancellation_and_unavailable(monkeypatch):
                 "app.api.routes.system._pick_video", lambda result=result, **kwargs: result
             )
             assert client.post("/api/v1/system/pick-folder").json() == result
+
+
+def test_abandoned_jobs_do_not_reserve_export_name(tmp_path, monkeypatch):
+    from app.models import JobRecord
+    from app.services import export_settings
+
+    monkeypatch.setattr(export_settings, "get_export_folder", lambda session: str(tmp_path))
+    monkeypatch.setattr(export_settings, "validate_export_folder", lambda folder: tmp_path)
+
+    class Rows:
+        def execute(self, _query):
+            return [(str(tmp_path / "Day 467.mp4"), None, "WAITING_FOR_USER")]
+
+        def get(self, *_):
+            return object()
+
+    assert export_settings.allocate_export_path(Rows(), 9, "Day 467") == tmp_path / "Day 467.mp4"
+    assert JobRecord  # model import stays valid

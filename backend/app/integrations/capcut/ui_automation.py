@@ -109,17 +109,17 @@ class CapCutUiaAutomation:
         set_project_opened()
 
         dialog = self._open_export_dialog(window, request.timeout_seconds)
-        if request.output_path.exists():
-            raise CapCutAutomationError(
-                "export_destination_exists", "The job's export destination already contains a file."
-            )
-        staging = request.output_path.parent / f".occb-job-{request.job_id:06d}"
-        staging.mkdir(parents=True, exist_ok=True)
-        if any(staging.iterdir()):
-            raise CapCutAutomationError(
-                "export_staging_not_empty", "The job's export staging folder is not empty."
-            )
-        self._choose_folder(dialog, staging)
+        # CapCut writes "<Name>.mp4" straight into the chosen folder; Name is prefilled
+        # with the project name (the text typed in the dock).
+        folder = request.output_path.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        exported = folder / f"{_safe_filename(request.project_name)}.mp4"
+        for path in {exported, request.output_path}:
+            if path.exists():
+                raise CapCutAutomationError(
+                    "export_destination_exists", f"{path.name} already exists in the export folder."
+                )
+        self._choose_folder(dialog, folder)
         # Resolution/FPS stay as CapCut remembers them; ffprobe verifies them afterwards.
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
@@ -131,11 +131,55 @@ class CapCutUiaAutomation:
                 "capcut_export_start_failed", "CapCut could not start the export."
             ) from exc
         set_exporting()
-        exported = self._wait_for_export(staging, request.timeout_seconds)
-        os.replace(exported, request.output_path)
-        with suppress(OSError):
-            staging.rmdir()
+        self._wait_for_export(exported, request.timeout_seconds)
+        # CapCut keeps the MP4 open (share panel); closing it releases the file.
+        self._close_capcut(window)
+        if exported != request.output_path:
+            self._move_when_released(exported, request.output_path)
         return request.output_path
+
+    @classmethod
+    def _close_capcut(cls, window=None, seconds: float = 90) -> bool:
+        """Close CapCut gracefully: the editor returns to Home, so keep closing until exit."""
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+
+        def close_visible(pids: set[int]) -> None:
+            @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            def visit(handle, _):
+                owner = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+                if owner.value in pids and user32.IsWindowVisible(handle):
+                    user32.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE
+                return True
+
+            user32.EnumWindows(visit, 0)
+
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            pids = _capcut_pids()
+            if not pids:
+                return True
+            close_visible(pids)
+            time.sleep(5)
+        return not _capcut_pids()
+
+    @staticmethod
+    def _move_when_released(source: Path, destination: Path, seconds: float = 60) -> None:
+        deadline = time.monotonic() + seconds
+        while True:
+            try:
+                os.replace(source, destination)
+                return
+            except PermissionError as exc:
+                if time.monotonic() >= deadline:
+                    raise CapCutAutomationError(
+                        "export_file_locked",
+                        f"The exported MP4 is still in use; it was left at {source}.",
+                    ) from exc
+                time.sleep(1)
 
     @staticmethod
     def _connect_or_start(application_type, exe_path: str):
@@ -441,29 +485,25 @@ class CapCutUiaAutomation:
         )
 
     @staticmethod
-    def _wait_for_export(staging: Path, timeout_seconds: int) -> Path:
-        """Wait until CapCut leaves exactly one finished MP4 in the staging folder."""
+    def _wait_for_export(video: Path, timeout_seconds: int) -> Path:
+        """Wait until CapCut has finished writing ``video`` (stable size, temp folder gone)."""
+        temp = video.parent / "__capcut_export_temp_folder__"
         deadline = time.monotonic() + timeout_seconds
-        previous: tuple[Path, int] | None = None
+        previous = -1
         stable = 0
         while time.monotonic() < deadline:
             time.sleep(1)
-            busy = any(child.is_dir() for child in staging.iterdir())  # CapCut temp folder
-            videos = [child for child in staging.glob("*.mp4") if child.is_file()]
-            if busy or len(videos) != 1:
-                previous, stable = None, 0
-                continue
             try:
-                current = (videos[0], videos[0].stat().st_size)
+                size = video.stat().st_size if video.is_file() and not temp.exists() else -1
             except OSError:
-                continue
-            if current[1] > 0 and current == previous:
+                size = -1
+            if size > 0 and size == previous:
                 stable += 1
                 if stable >= 3:
-                    return videos[0]
+                    return video
             else:
                 stable = 0
-            previous = current
+            previous = size
         raise CapCutAutomationError(
             "capcut_export_timeout",
             "CapCut did not produce a finished MP4 before the export timeout.",

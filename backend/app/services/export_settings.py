@@ -60,10 +60,15 @@ def allocate_export_path(session: Session, job_id: int, title: str) -> Path:
         except OSError as exc:
             raise ExportFolderError("Cannot create the default export folder.") from exc
     root = validate_export_folder(folder)
+    # Abandoned jobs (failed, cancelled, waiting for a manual export) keep no claim
+    # on a name; an existing file still blocks it below.
+    abandoned = ("FAILED", "CANCELLED", "WAITING_FOR_USER")
     reserved = {
         str(Path(value).resolve()).casefold()
-        for row in session.execute(select(JobRecord.candidate_path, JobRecord.output_path))
-        for value in row
+        for candidate_path, output_path, status in session.execute(
+            select(JobRecord.candidate_path, JobRecord.output_path, JobRecord.status)
+        )
+        for value in (output_path, None if status in abandoned else candidate_path)
         if value
     }
     stem = _safe_filename(title)

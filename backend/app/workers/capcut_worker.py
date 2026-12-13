@@ -22,6 +22,7 @@ from app.integrations.capcut.ui_automation import (
     ExportRequest,
     build_output_path,
 )
+from app.integrations.windows_toast import notify_export_success
 from app.models import JobRecord, TemplateVersionRecord
 from app.services.jobs import JobInputError, JobService
 
@@ -129,10 +130,10 @@ class CapCutJobQueue:
 
         def project_opened() -> None:
             if self._is_cancelled(job_id):
-                raise CapCutAutomationError("job_cancelled", "Cancellation accepted at a safe point.")
-            self._set_state(
-                job_id, JobStatus.EDITING, 60, "Generated project is open in CapCut."
-            )
+                raise CapCutAutomationError(
+                    "job_cancelled", "Cancellation accepted at a safe point."
+                )
+            self._set_state(job_id, JobStatus.EDITING, 60, "Generated project is open in CapCut.")
 
         def exporting() -> None:
             if self._is_cancelled(job_id):
@@ -148,6 +149,7 @@ class CapCutJobQueue:
                 return
             with SessionLocal() as session:
                 JobService(session).verify_output(job_id, str(candidate), automatic=True)
+            notify_export_success(Path(candidate))
         except CapCutAutomationError as exc:
             if exc.code == "job_cancelled" or self._is_cancelled(job_id):
                 self._mark_cancelled(job_id, request.output_path)

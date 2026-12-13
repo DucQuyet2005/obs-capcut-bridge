@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-13 — Export thẳng vào thư mục, tự đóng CapCut, thông báo thành công
+
+- Nguyên nhân `PermissionError` (job 20): CapCut export xong nhưng vẫn giữ MP4 (màn Share "Generating"), lệnh chuyển file khỏi thư mục staging bị WinError 32. File thật đã được tạo.
+- Đã triển khai: bỏ thư mục staging — chọn thẳng thư mục xuất đã lưu, CapCut ghi `<tên project>.mp4` (vd `Day 467.mp4`); chờ file ổn định và `__capcut_export_temp_folder__` biến mất; đóng CapCut êm (WM_CLOSE lặp tới khi thoát, vì đóng editor chỉ về Home — thử live thoát trong 5 s); đổi tên nếu đường dẫn job khác; job lỗi/hủy/chờ thủ công không còn giữ chỗ tên file (hết hậu tố `-0000NN`); toast Windows "Export thành công" sau khi ffprobe verify (`app/integrations/windows_toast.py`, qua PowerShell, không thêm dependency).
+- Chưa nghiệm thu end-to-end trọn luồng mới.
+
 ## 2026-12-13 — Export chạy nền, không hiện lên màn hình
 
 - Nguyên nhân `capcut_export_resolution_unavailable`: popup chọn độ phân giải là cửa sổ Qt tự đóng khi CapCut không active, nên không chọn được; đồng thời yêu cầu mới là không được hiện gì lên màn hình sau Start Editing.
