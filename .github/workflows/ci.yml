@@ -14,7 +14,7 @@ jobs:
         with:
           bun-version: "1.3.14"
       - name: Install backend
-        run: uv sync --project backend --extra dev
+        run: uv sync --project backend --extra dev --extra obs --extra capcut
       - name: Backend lint and tests
         working-directory: backend
         run: |
