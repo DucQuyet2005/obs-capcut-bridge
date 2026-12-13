@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import Settings, settings
+from app.integrations.capcut.catalog import default_catalog_path
 from app.integrations.capcut.discovery import (
     _exe_version,
     _running_executable,
@@ -268,38 +269,47 @@ class CapCutUiaAutomation:
         return None
 
     @staticmethod
-    def _sibling_drafts(request: ExportRequest) -> list[Path]:
+    def _catalog_matches(request: ExportRequest) -> list[tuple[Path, int]]:
+        """Projects CapCut's Home lists for this name, read from CapCut's own catalog.
+
+        Home shows ``root_meta_info.json`` names, which can differ from a folder's
+        ``draft_meta_info.json`` (e.g. a project renamed in CapCut).
+        """
+        catalog = default_catalog_path()
+        if catalog is None:
+            raise OSError("CapCut catalog unavailable")
+        try:
+            entries = json.loads(catalog.read_text(encoding="utf-8-sig")).get("all_draft_store")
+        except ValueError as exc:
+            raise OSError("CapCut catalog unreadable") from exc
         query = request.project_name.casefold()
         found = []
-        for folder in request.draft_path.parent.iterdir():
-            meta = folder / "draft_meta_info.json"
-            if not meta.is_file():
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict) or entry.get("draft_is_invisible"):
                 continue
-            try:
-                name = str(json.loads(meta.read_text(encoding="utf-8-sig")).get("draft_name", ""))
-            except (OSError, ValueError):
-                continue
-            if query in name.casefold():
-                found.append(folder)
+            if query in str(entry.get("draft_name", "")).casefold():
+                found.append(
+                    (
+                        Path(str(entry.get("draft_fold_path", ""))),
+                        int(entry.get("tm_draft_modified") or 0),
+                    )
+                )
         return found
 
     @classmethod
     def _expected_matches(cls, request: ExportRequest) -> int:
         try:
-            return len(cls._sibling_drafts(request))
+            return len(cls._catalog_matches(request))
         except OSError:
             return 0
 
     @classmethod
     def _is_newest(cls, request: ExportRequest) -> bool:
         try:
-            newest = max(
-                cls._sibling_drafts(request),
-                key=lambda f: (f / "draft_meta_info.json").stat().st_mtime_ns,
-            )
+            newest = max(cls._catalog_matches(request), key=lambda item: item[1])[0]
+            return newest.resolve() == request.draft_path.resolve()
         except (OSError, ValueError):
             return False
-        return newest.resolve() == request.draft_path.resolve()
 
     def _wait_for_export_dialog(self, desktop_type, timeout_seconds: int):
         deadline = time.monotonic() + min(timeout_seconds, 60)

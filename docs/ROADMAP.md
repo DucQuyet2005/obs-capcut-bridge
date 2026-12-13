@@ -1,5 +1,10 @@
 # Roadmap
 
+## 2026-12-13 — Sửa `capcut_project_card_unavailable`
+
+- Nguyên nhân: driver đếm project trùng tên theo `draft_meta_info.json` từng thư mục, nhưng Home CapCut hiển thị tên từ catalog `root_meta_info.json`. Project cũ đổi tên trong CapCut (thư mục `Day 462` còn `draft_name` nội bộ "Day 467") làm driver chờ 2 thẻ trong khi Home chỉ có 1.
+- Đã sửa: đếm và chọn project mới nhất theo catalog CapCut (`draft_name`, `tm_draft_modified`). Chưa nghiệm thu: hộp thoại Export chưa khảo sát UIA.
+
 ## 2026-12-13 — Sửa `capcut_ui_version_unsupported` (WAITING_FOR_USER 90%)
 
 - Nguyên nhân: lệnh đọc ProductVersion của CapCut.exe quá timeout 3 s, code rơi về tên thư mục (`4.6.0.1754`) không có trong danh sách cho phép (`4.6.0.37651808da1`), nên driver từ chối chạy.

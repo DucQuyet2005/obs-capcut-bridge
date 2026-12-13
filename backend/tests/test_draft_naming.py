@@ -14,7 +14,7 @@ def test_folder_uses_typed_name_and_avoids_collisions(tmp_path: Path):
 
 
 def test_folder_name_sanitizes_and_falls_back(tmp_path: Path):
-    assert _folder_name(tmp_path, 'a:b/c?', "fb") == "a_b_c_"
+    assert _folder_name(tmp_path, "a:b/c?", "fb") == "a_b_c_"
     assert _folder_name(tmp_path, "  ..  ", "fb") == "fb"
     assert _folder_name(tmp_path, None, "fb") == "fb"
 
@@ -36,7 +36,7 @@ def test_relink_updates_meta_and_tmp_files(tmp_path: Path):
     from app.integrations.capcut.draft_cloner import _relink_media
 
     old = "E:/rec/old clip.mkv"
-    new = r'E:'+chr(92)+'rec'+chr(92)+'new clip.mkv'
+    new = r"E:" + chr(92) + "rec" + chr(92) + "new clip.mkv"
     meta = {
         "draft_materials": [
             {
@@ -61,23 +61,29 @@ def test_relink_updates_meta_and_tmp_files(tmp_path: Path):
     assert "old clip" not in (tmp_path / "template-2.tmp").read_text(encoding="utf-8")
 
 
-def test_driver_picks_newest_matching_draft(tmp_path: Path):
+def test_driver_counts_projects_from_capcut_catalog(tmp_path: Path, monkeypatch):
     import json
-    import os
 
+    from app.integrations.capcut import ui_automation
     from app.integrations.capcut.ui_automation import CapCutUiaAutomation, ExportRequest
 
-    def make(name: str, folder: str, mtime: int) -> Path:
-        path = tmp_path / folder
-        path.mkdir()
-        meta = path / "draft_meta_info.json"
-        meta.write_text(json.dumps({"draft_name": name}), encoding="utf-8")
-        os.utime(meta, (mtime, mtime))
-        return path
-
-    make("Day 465", "Day 465", 100)
-    ours = make("Day 465 (2)", "Day 465 (2)", 200)
-    make("Other", "Other", 300)
+    # A renamed project: its folder meta still says "Day 465" but Home shows "Day 460".
+    renamed = tmp_path / "Day 460"
+    renamed.mkdir()
+    (renamed / "draft_meta_info.json").write_text(json.dumps({"draft_name": "Day 465"}))
+    ours = tmp_path / "Day 465 (2)"
+    catalog = tmp_path / "root_meta_info.json"
+    store = [
+        {"draft_name": "Day 460", "draft_fold_path": str(renamed), "tm_draft_modified": 300},
+        {
+            "draft_name": "Day 465",
+            "draft_fold_path": str(tmp_path / "Day 465"),
+            "tm_draft_modified": 100,
+        },
+        {"draft_name": "Day 465 (2)", "draft_fold_path": str(ours), "tm_draft_modified": 200},
+    ]
+    catalog.write_text(json.dumps({"all_draft_store": store}), encoding="utf-8")
+    monkeypatch.setattr(ui_automation, "default_catalog_path", lambda: catalog)
     request = ExportRequest(1, ours, "Day 465", tmp_path / "x.mp4", "1920x1080", 30, 60)
     assert CapCutUiaAutomation._expected_matches(request) == 2
     assert CapCutUiaAutomation._is_newest(request)
