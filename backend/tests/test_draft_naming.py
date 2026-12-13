@@ -87,3 +87,23 @@ def test_driver_counts_projects_from_capcut_catalog(tmp_path: Path, monkeypatch)
     request = ExportRequest(1, ours, "Day 465", tmp_path / "x.mp4", "1920x1080", 30, 60)
     assert CapCutUiaAutomation._expected_matches(request) == 2
     assert CapCutUiaAutomation._is_newest(request)
+
+
+def test_wait_for_export_returns_single_finished_mp4(tmp_path: Path):
+    from app.integrations.capcut.ui_automation import CapCutUiaAutomation
+
+    video = tmp_path / "Day 467.mp4"
+    video.write_bytes(b"x" * 10)
+    assert CapCutUiaAutomation._wait_for_export(tmp_path, 10) == video
+
+
+def test_wait_for_export_times_out_while_capcut_temp_folder_exists(tmp_path: Path):
+    import pytest
+
+    from app.integrations.capcut.ui_automation import CapCutAutomationError, CapCutUiaAutomation
+
+    (tmp_path / "Day 467.mp4").write_bytes(b"x")
+    (tmp_path / "__capcut_export_temp_folder__").mkdir()
+    with pytest.raises(CapCutAutomationError) as error:
+        CapCutUiaAutomation._wait_for_export(tmp_path, 2)
+    assert error.value.code == "capcut_export_timeout"

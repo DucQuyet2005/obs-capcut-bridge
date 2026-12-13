@@ -1,5 +1,12 @@
 # Roadmap
 
+## 2026-12-13 — Tự động export qua hộp thoại Export (đã khảo sát UIA live)
+
+- Nguyên nhân `capcut_export_dialog_unavailable`: nút `ExportButton` nhận UIA Invoke nhưng CapCut bỏ qua; `set_focus` không giành được foreground nên click rơi sang cửa sổ khác; code cũ tìm hộp thoại/ô theo tên trong khi CapCut 4.6 không đặt tên control.
+- Khảo sát live: hộp thoại là cửa sổ top-level "Export" (`Qt622QWindowIcon`); Name tự điền tên project; nút thư mục (`LVButton` cạnh "Export to") mở hộp thoại Windows "Select exporting path" (Edit `1152`, nút `1` Select Folder, `2` Cancel); độ phân giải là `VEComboBox` đầu tiên, popup `LVPopupWindow` có 5 mục 480P/720P/1080P/2K/4K; nút dưới cùng: Export (trái), Cancel (phải).
+- Đã triển khai: đưa CapCut lên foreground (thu nhỏ/khôi phục + kiểm tra), click thật nút Export, chọn thư mục staging rỗng `<thư mục xuất>/.occb-job-NNNNNN`, chọn độ phân giải theo template, bấm Export, chờ đúng một MP4 ổn định và thư mục tạm CapCut biến mất, rồi chuyển file sang đường dẫn job và để ffprobe verify. FPS giữ theo draft (30) và được ffprobe kiểm.
+- Giới hạn: click thật chiếm chuột vài giây; CapCut phải ở Home (không mở sẵn project khác). Chưa nghiệm thu end-to-end một lần export đầy đủ.
+
 ## 2026-12-13 — Sửa `capcut_project_card_unavailable`
 
 - Nguyên nhân: driver đếm project trùng tên theo `draft_meta_info.json` từng thư mục, nhưng Home CapCut hiển thị tên từ catalog `root_meta_info.json`. Project cũ đổi tên trong CapCut (thư mục `Day 462` còn `draft_name` nội bộ "Day 467") làm driver chờ 2 thẻ trong khi Home chỉ có 1.
