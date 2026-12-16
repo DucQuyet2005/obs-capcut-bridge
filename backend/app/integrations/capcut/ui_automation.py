@@ -273,6 +273,7 @@ class CapCutUiaAutomation:
             )
         # Home lists newest first; the generated project is the newest match.
         cards.sort(key=lambda c: (c.element_info.rectangle.top, c.element_info.rectangle.left))
+        _dismiss_popups(window.process_id())
         try:
             _post_click(window.handle, cards[0])
         except CapCutAutomationError:
@@ -408,15 +409,24 @@ class CapCutUiaAutomation:
             raise CapCutAutomationError(
                 "capcut_export_control_unavailable", "CapCut's Export button was not found."
             )
-        try:
-            _post_click(window.handle, export_button)  # UIA Invoke is ignored by CapCut.
-        except CapCutAutomationError:
-            raise
-        except Exception as exc:
-            raise CapCutAutomationError(
-                "capcut_export_control_failed", "CapCut's Export button could not be clicked."
-            ) from exc
-        dialog = self._wait_top_window(window.process_id(), "Export", min(timeout_seconds, 30))
+        pid = window.process_id()
+        dialog = None
+        deadline = time.monotonic() + min(timeout_seconds, 60)
+        # Popups (e.g. "Version update") block the editor, and a Qt popup swallows the
+        # first click while it closes, so dismiss blockers and click again until it opens.
+        while dialog is None and time.monotonic() < deadline:
+            _dismiss_popups(pid)
+            try:
+                _post_click(window.handle, export_button)  # UIA Invoke is ignored by CapCut.
+            except Exception as exc:
+                raise CapCutAutomationError(
+                    "capcut_export_control_failed", "CapCut's Export button could not be clicked."
+                ) from exc
+            dialog = self._wait_top_window(pid, "Export", 4)
+        for _ in range(20):  # the dialog's buttons appear shortly after the window
+            if dialog is None or len(self._bottom_buttons(dialog)) == 2:
+                break
+            time.sleep(0.5)
         if dialog is None or len(self._bottom_buttons(dialog)) != 2:
             raise CapCutAutomationError(
                 "capcut_export_dialog_unavailable", "CapCut's export dialog did not open."
@@ -543,6 +553,38 @@ class CapCutUiaAutomation:
             return str(window.window_text() or "")
         except Exception:  # noqa: BLE001 - UIA provider errors are build dependent.
             return ""
+
+
+_OWN_TITLES = {"CapCut", "Export", "Select exporting path"}
+
+
+def _dismiss_popups(pid: int) -> list[str]:
+    """Close CapCut's own notice windows (e.g. "Version update") that block the editor."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    closed: list[str] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(handle, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if owner.value != pid or not user32.IsWindowVisible(handle):
+            return True
+        text = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(handle, text, 256)
+        kind = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(handle, kind, 256)
+        if kind.value == "Qt622QWindowIcon" and text.value and text.value not in _OWN_TITLES:
+            user32.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE == the popup's X button
+            closed.append(text.value)
+        return True
+
+    user32.EnumWindows(visit, 0)
+    if closed:
+        time.sleep(1)
+    return closed
 
 
 def _post_click(handle: int, control) -> None:

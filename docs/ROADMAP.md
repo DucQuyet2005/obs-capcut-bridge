@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-16 — Sửa `capcut_export_dialog_unavailable` do popup "Version update"
+
+- Nguyên nhân (Day 469, khảo sát live): CapCut hiện cửa sổ modal "Version update" che editor nên click Export bị chặn; sau khi đóng popup, click đầu tiên vẫn bị một popup Qt tạm nuốt, phải click lần 2 mới mở hộp thoại.
+- Đã triển khai: `_dismiss_popups` gửi WM_CLOSE (tương đương nút X) cho mọi cửa sổ thông báo của CapCut có tiêu đề khác "CapCut"/"Export"/"Select exporting path", trước khi bấm card project và trước mỗi lần bấm Export; bấm Export lặp lại mỗi ~4 s tới khi hộp thoại mở (tối đa 60 s), chờ nút của hộp thoại xuất hiện. Đã thử live: hộp thoại mở sau 1,7 s.
+- CI: workflow cài thêm extra `obs`, `capcut` (trước đó thiếu `obsws_python` nên mọi lần push fail).
+
 ## 2026-12-13 — Che CapCut bằng WinEvent hook (giảm nhấp nháy)
 
 - Nguyên nhân còn nhấp nháy: cơ chế che cũ quét 100 ms/lần nên cửa sổ mới (khởi động, Export, chọn thư mục, Home khi đóng) kịp hiện; ngoài ra đổi style cửa sổ khác tiến trình là lời gọi đồng bộ, CapCut đang khởi động làm treo luồng che.
