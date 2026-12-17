@@ -101,22 +101,29 @@ class CapCutUiaAutomation:
     def _run(
         self, application_type, exe_path, request, set_project_opened, set_exporting, is_cancelled
     ):
+        # Only a CapCut this job started may be closed afterwards; a session the user
+        # already had open is left running (the editor opened by the job is closed).
+        launched = not _capcut_pids()
         app = self._connect_or_start(application_type, exe_path)
         window = self._main_window(app)
         window = self._open_exact_project(window, request)
         try:
-            return self._export_open_project(
-                window, request, set_project_opened, set_exporting, is_cancelled
+            output = self._export_open_project(
+                window, request, set_project_opened, set_exporting, is_cancelled, launched
             )
+            return output
         except BaseException:
             # The editor was opened by this job; leave CapCut on a clean slate so the
             # next job does not hit "CapCut already has a project open". The failure
             # still surfaces as WAITING_FOR_USER and the draft is untouched.
-            self._close_capcut(window, seconds=30)
+            if launched:
+                self._close_capcut(window, seconds=30)
+            else:
+                self._close_editor(window)
             raise
 
     def _export_open_project(
-        self, window, request, set_project_opened, set_exporting, is_cancelled
+        self, window, request, set_project_opened, set_exporting, is_cancelled, launched
     ):
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
@@ -147,12 +154,23 @@ class CapCutUiaAutomation:
                 "capcut_export_start_failed", "CapCut could not start the export."
             ) from exc
         set_exporting()
-        self._wait_for_export(exported, request.timeout_seconds)
+        self._wait_for_export(exported, request.timeout_seconds, is_cancelled)
         # CapCut keeps the MP4 open (share panel); closing it releases the file.
-        self._close_capcut(window)
+        if launched:
+            self._close_capcut(window)
+        else:
+            self._close_editor(window)
         if exported != request.output_path:
             self._move_when_released(exported, request.output_path)
         return request.output_path
+
+    @staticmethod
+    def _close_editor(window) -> None:
+        """Close only the editor window, leaving the user's CapCut session on Home."""
+        import ctypes
+
+        with suppress(Exception):
+            ctypes.windll.user32.PostMessageW(window.handle, 0x0010, 0, 0)  # WM_CLOSE
 
     @classmethod
     def _close_capcut(cls, window=None, seconds: float = 90) -> bool:
@@ -522,7 +540,9 @@ class CapCutUiaAutomation:
         )
 
     @staticmethod
-    def _wait_for_export(video: Path, timeout_seconds: int) -> Path:
+    def _wait_for_export(
+        video: Path, timeout_seconds: int, is_cancelled: Callable[[], bool] | None = None
+    ) -> Path:
         """Wait until CapCut has finished writing ``video`` (stable size, temp folder gone)."""
         temp = video.parent / "__capcut_export_temp_folder__"
         deadline = time.monotonic() + timeout_seconds
@@ -530,6 +550,8 @@ class CapCutUiaAutomation:
         stable = 0
         while time.monotonic() < deadline:
             time.sleep(1)
+            if is_cancelled is not None and is_cancelled():
+                raise CapCutAutomationError("job_cancelled", "Cancellation accepted during export.")
             try:
                 size = video.stat().st_size if video.is_file() and not temp.exists() else -1
             except OSError:

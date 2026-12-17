@@ -63,11 +63,13 @@ class CapCutJobQueue:
         self._queue_lock = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
         self._stopping = False
+        self._shutdown = threading.Event()
 
     async def start(self) -> None:
         if self._task and not self._task.done():
             return
         self._stopping = False
+        self._shutdown.clear()
         self._recover_interrupted_jobs()
         self._task = asyncio.create_task(self._run(), name="capcut-ui-worker")
         with SessionLocal() as session:
@@ -81,6 +83,7 @@ class CapCutJobQueue:
 
     async def stop(self) -> None:
         self._stopping = True
+        self._shutdown.set()  # lets a running UI automation thread stop at its next check
         task = self._task
         if task is None:
             return
@@ -175,7 +178,7 @@ class CapCutJobQueue:
                 request,
                 set_project_opened=project_opened,
                 set_exporting=exporting,
-                is_cancelled=lambda: self._is_cancelled(job_id),
+                is_cancelled=lambda: self._shutdown.is_set() or self._is_cancelled(job_id),
             )
 
     def _request(self, job_id: int) -> ExportRequest | None:

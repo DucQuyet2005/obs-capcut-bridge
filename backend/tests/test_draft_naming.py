@@ -107,3 +107,25 @@ def test_wait_for_export_times_out_while_capcut_temp_folder_exists(tmp_path: Pat
     with pytest.raises(CapCutAutomationError) as error:
         CapCutUiaAutomation._wait_for_export(tmp_path / "Day 467.mp4", 2)
     assert error.value.code == "capcut_export_timeout"
+
+
+def test_wait_for_export_stops_when_cancelled(tmp_path):
+    import pytest
+
+    from app.integrations.capcut.ui_automation import CapCutAutomationError, CapCutUiaAutomation
+
+    with pytest.raises(CapCutAutomationError) as error:
+        CapCutUiaAutomation._wait_for_export(tmp_path / "Day 1.mp4", 30, lambda: True)
+    assert error.value.code == "job_cancelled"
+
+
+def test_job_error_retryable_depends_on_code():
+    from app.models import JobRecord
+    from app.services.jobs import JobService
+
+    def detail(code):
+        record = JobRecord(id=1, status="FAILED", progress=0, error=code, message="m")
+        return JobService._detail(record)["error"]["retryable"]
+
+    assert detail("capcut_export_timeout") is True
+    assert detail("text_values_mismatch") is False

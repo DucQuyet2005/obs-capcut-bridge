@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -17,6 +17,20 @@ from app.integrations.capcut.draft_cloner import DraftCloneError, create_editing
 from app.models import JobRecord, RecordingRecord, TemplateRecord, TemplateVersionRecord
 from app.services.export_settings import ExportFolderError, allocate_export_path
 from app.services.export_verification import ExportVerificationError, verify_export
+
+# Failures a retry with the same inputs cannot fix.
+_NON_RETRYABLE_ERRORS = frozenset(
+    {
+        "idempotency_conflict",
+        "text_values_mismatch",
+        "template_not_apply_ready",
+        "template_not_found",
+        "template_version_not_found",
+        "capcut_ui_version_unsupported",
+        "capcut_ui_dependency_missing",
+        "capcut_job_inputs_invalid",
+    }
+)
 
 
 class JobInputError(ValueError):
@@ -46,7 +60,11 @@ class JobService:
             "candidate_path": record.candidate_path,
             "output_path": record.output_path,
             "cancel_requested": record.cancel_requested,
-            "error": {"code": record.error, "detail": record.message, "retryable": True}
+            "error": {
+                "code": record.error,
+                "detail": record.message,
+                "retryable": record.error not in _NON_RETRYABLE_ERRORS,
+            }
             if record.error
             else None,
             "created_at": record.created_at,
@@ -185,7 +203,13 @@ class JobService:
             record.message = "Draft created. Waiting for the serialized CapCut export worker."
             template.last_used_at = now
             self.session.commit()
-        except (DraftCloneError, CatalogError, JobInputError) as exc:
+        except Exception as exc:
+            if not isinstance(exc, DraftCloneError | CatalogError | JobInputError):
+                # Unexpected failure (e.g. database): do not leave an orphan draft behind.
+                self.session.rollback()
+                if draft_path is not None:
+                    shutil.rmtree(draft_path, ignore_errors=True)
+                raise
             self.session.rollback()
             if isinstance(exc, JobInputError):
                 raise
@@ -227,20 +251,48 @@ class JobService:
                 409,
             )
         if not record.draft_path or not Path(record.draft_path).is_dir():
-            raise JobInputError("draft_unavailable", "The generated CapCut draft is unavailable.", 409)
+            raise JobInputError(
+                "draft_unavailable", "The generated CapCut draft is unavailable.", 409
+            )
         candidate = Path(output_path).expanduser().resolve()
         if candidate == Path(record.source_path).expanduser().resolve():
             raise JobInputError(
-                "export_is_source_recording", "The source recording cannot be used as an export.", 422
+                "export_is_source_recording",
+                "The source recording cannot be used as an export.",
+                422,
             )
         if candidate.is_relative_to(Path(record.template_path).expanduser().resolve()):
             raise JobInputError(
-                "export_inside_template", "The saved template folder cannot be used for exports.", 422
+                "export_inside_template",
+                "The saved template folder cannot be used for exports.",
+                422,
             )
         if candidate.is_relative_to(Path(record.draft_path).expanduser().resolve()):
             raise JobInputError(
                 "export_inside_draft", "The generated draft folder cannot be used for exports.", 422
             )
+        if not automatic:
+            # A manual file must be this job's own export, not an older or another job's.
+            taken = self.session.scalar(
+                select(JobRecord.id).where(
+                    JobRecord.id != record.id,
+                    JobRecord.output_path.is_not(None),
+                    func.lower(JobRecord.output_path) == str(candidate).lower(),
+                )
+            )
+            try:
+                modified = datetime.fromtimestamp(candidate.stat().st_mtime, UTC)
+            except OSError:
+                modified = None
+            created = record.created_at
+            if created is not None and created.tzinfo is None:
+                created = created.replace(tzinfo=UTC)
+            if taken is not None or (modified and created and modified < created):
+                raise JobInputError(
+                    "export_not_from_this_job",
+                    "This MP4 belongs to another job or was created before this job started.",
+                    422,
+                )
         try:
             meta = json.loads(
                 (Path(record.draft_path) / "draft_meta_info.json").read_text(encoding="utf-8-sig")
@@ -254,9 +306,7 @@ class JobService:
             ) from exc
 
         if record.status != JobStatus.VERIFYING_OUTPUT.value:
-            record.status = transition(
-                JobStatus(record.status), JobStatus.VERIFYING_OUTPUT
-            ).value
+            record.status = transition(JobStatus(record.status), JobStatus.VERIFYING_OUTPUT).value
         record.progress = 95
         record.message = "Checking the exported MP4 with ffprobe."
         record.error = None
