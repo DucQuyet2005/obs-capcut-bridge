@@ -1,5 +1,10 @@
 # Roadmap
 
+## 2026-12-17 — Sửa `capcut_export_control_unavailable` ở lần chạy đầu sau khi bật máy
+
+- Nguyên nhân (Day 470): `_wait_for_editor` trả về ngay khi cửa sổ editor (`MainWindow`) xuất hiện, nhưng thanh công cụ (có `ExportButton`) được dựng sau; lần chạy đầu sau khi bật máy CapCut khởi động nguội nên chậm hơn nhiều, driver tìm nút quá sớm. Khảo sát live sau đó: nút có mặt.
+- Đã triển khai: chờ `ExportButton` tới tối đa max(timeout job, 180 s), vừa chờ vừa đóng popup; tìm thấy thì chờ thêm 2 s rồi mới bấm. Đã thử live: hộp thoại mở sau 3,4 s.
+
 ## 2026-12-16 — Sửa `capcut_export_dialog_unavailable` do popup "Version update"
 
 - Nguyên nhân (Day 469, khảo sát live): CapCut hiện cửa sổ modal "Version update" che editor nên click Export bị chặn; sau khi đóng popup, click đầu tiên vẫn bị một popup Qt tạm nuốt, phải click lần 2 mới mở hộp thoại.

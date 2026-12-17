@@ -402,9 +402,20 @@ class CapCutUiaAutomation:
         return None
 
     def _open_export_dialog(self, window, timeout_seconds: int):
-        export_button = next(
-            (c for c in self._descendants(window) if "ExportButton" in self._class_name(c)), None
-        )
+        # The editor window appears before its toolbar is built; on a cold start (first
+        # run after boot) CapCut needs much longer, so wait for the Export button itself.
+        export_button = None
+        ready_by = time.monotonic() + max(timeout_seconds, 180)
+        while export_button is None and time.monotonic() < ready_by:
+            _dismiss_popups(window.process_id())
+            export_button = next(
+                (c for c in self._descendants(window) if "ExportButton" in self._class_name(c)),
+                None,
+            )
+            if export_button is None:
+                time.sleep(1)
+        if export_button is not None:
+            time.sleep(2)  # let the freshly built editor settle before clicking
         if export_button is None:
             raise CapCutAutomationError(
                 "capcut_export_control_unavailable", "CapCut's Export button was not found."
