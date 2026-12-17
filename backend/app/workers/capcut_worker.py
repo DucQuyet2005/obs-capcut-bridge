@@ -275,6 +275,17 @@ class CapCutJobQueue:
             }:
                 return
             try:
+                if record.cancel_requested:
+                    # A cancel is pending and WAITING_FOR_USER is refused meanwhile;
+                    # honour the cancel instead of leaving the job stuck active.
+                    JobService(session).update_worker_state(
+                        job_id,
+                        JobStatus.CANCELLED,
+                        progress=record.progress,
+                        message="Job cancelled. The CapCut draft was preserved.",
+                        candidate_path=str(candidate_path) if candidate_path else None,
+                    )
+                    return
                 JobService(session).update_worker_state(
                     job_id,
                     JobStatus.WAITING_FOR_USER,

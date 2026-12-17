@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-17 — Review toàn bộ phase: dọn trạng thái sau thất bại
+
+- Review (/code-review từ commit đầu) phát hiện: sau lỗi giữa chừng CapCut vẫn mở nên lần sau gặp `capcut_session_ambiguous`; `_Veil` chỉ trả alpha nên cửa sổ còn sót vẫn click-through; Cancel khi đang lỗi làm job kẹt EXPORTING.
+- Đã sửa: lỗi sau khi mở project thì đóng CapCut (draft giữ nguyên); `_Veil.__exit__` bỏ WS_EX_TRANSPARENT/NOACTIVATE; `_mark_manual_fallback` chuyển CANCELLED nếu đang có yêu cầu hủy; thông báo `export_destination_exists` nêu cách xử lý.
+- Còn mở (ghi nhận, chưa làm): trùng tên `<tên>.mp4` còn trong thư mục vẫn dừng WAITING_FOR_USER vì chưa đổi được ô Name của CapCut; `stop()` chưa dừng luồng automation; resolution/FPS chỉ verify sau; `build_output_path` cũ; tách `ui_automation.py` (804 dòng); nghiệm thu end-to-end nhiều lần và phase 5/6 live.
+
 ## 2026-12-17 — Sửa `capcut_export_control_unavailable` ở lần chạy đầu sau khi bật máy
 
 - Nguyên nhân (Day 470): `_wait_for_editor` trả về ngay khi cửa sổ editor (`MainWindow`) xuất hiện, nhưng thanh công cụ (có `ExportButton`) được dựng sau; lần chạy đầu sau khi bật máy CapCut khởi động nguội nên chậm hơn nhiều, driver tìm nút quá sớm. Khảo sát live sau đó: nút có mặt.

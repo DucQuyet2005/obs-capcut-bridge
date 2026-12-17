@@ -104,6 +104,20 @@ class CapCutUiaAutomation:
         app = self._connect_or_start(application_type, exe_path)
         window = self._main_window(app)
         window = self._open_exact_project(window, request)
+        try:
+            return self._export_open_project(
+                window, request, set_project_opened, set_exporting, is_cancelled
+            )
+        except BaseException:
+            # The editor was opened by this job; leave CapCut on a clean slate so the
+            # next job does not hit "CapCut already has a project open". The failure
+            # still surfaces as WAITING_FOR_USER and the draft is untouched.
+            self._close_capcut(window, seconds=30)
+            raise
+
+    def _export_open_project(
+        self, window, request, set_project_opened, set_exporting, is_cancelled
+    ):
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
         set_project_opened()
@@ -117,7 +131,9 @@ class CapCutUiaAutomation:
         for path in {exported, request.output_path}:
             if path.exists():
                 raise CapCutAutomationError(
-                    "export_destination_exists", f"{path.name} already exists in the export folder."
+                    "export_destination_exists",
+                    f"{path.name} already exists in the export folder; "
+                    "rename or move it, then retry.",
                 )
         self._choose_folder(dialog, folder)
         # Resolution/FPS stay as CapCut remembers them; ffprobe verifies them afterwards.
@@ -646,8 +662,12 @@ class _Veil:
         self._stop.set()
         self._thread.join(timeout=2)
         user32 = ctypes.windll.user32
+        user32.GetWindowLongW.restype = ctypes.c_long
         for handle in self._seen:
             if user32.IsWindow(handle):
+                # Undo click-through/no-activate so a surviving window is usable again.
+                style = user32.GetWindowLongW(handle, -20)
+                user32.SetWindowLongW(handle, -20, style & ~(0x00000020 | 0x08000000))
                 user32.SetLayeredWindowAttributes(handle, 0, 255, 2)
         return False
 
