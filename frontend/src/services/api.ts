@@ -51,15 +51,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!response.ok) {
-    let payload: { code?: string; detail?: string } = {};
+    let payload: { code?: string; detail?: unknown } = {};
     try {
       payload = (await response.json()) as typeof payload;
     } catch {
       // Keep the HTTP status useful when a server returns a non-JSON error.
     }
-    const error = new Error(payload.detail ?? `Request failed (${response.status})`) as ApiError;
+    // FastAPI validation errors (422) return `detail` as a list of {msg} objects.
+    const detail =
+      typeof payload.detail === "string"
+        ? payload.detail
+        : Array.isArray(payload.detail)
+          ? payload.detail
+              .map((item) =>
+                typeof item === "object" && item !== null && "msg" in item
+                  ? String((item as { msg: unknown }).msg)
+                  : String(item),
+              )
+              .join("; ")
+          : undefined;
+    const error = new Error(detail ?? `Request failed (${response.status})`) as ApiError;
     error.code = payload.code;
-    error.detail = payload.detail;
+    error.detail = detail;
     throw error;
   }
   return (await response.json()) as T;

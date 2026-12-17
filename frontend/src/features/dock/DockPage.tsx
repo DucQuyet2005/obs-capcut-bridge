@@ -99,9 +99,12 @@ export function TemplatePicker({
   const [jobResult, setJobResult] = useState<import("../../types/api").JobDetail | null>(null);
   const [manualOutputPath, setManualOutputPath] = useState("");
   const [recordingId, setRecordingId] = useState<number | null>(null);
+  // Reused only after a failed request (e.g. timeout) so a retry cannot create a second job.
+  const pendingKey = useRef<{ signature: string; key: string } | null>(null);
   const startMutation = useMutation({
     mutationFn: startEditing,
     onSuccess: async (job) => {
+      pendingKey.current = null;
       await queryClient.invalidateQueries({ queryKey: ["jobs"] });
       setJobResult(job);
       queryClient.setQueryData(["jobs", job.id], job);
@@ -112,6 +115,7 @@ export function TemplatePicker({
     queryFn: () => getJob(jobResult!.id),
     enabled: Boolean(jobResult?.id),
     refetchInterval: (query) => {
+      if (query.state.status === "error") return false; // stop polling a dead connection
       const status = query.state.data?.status;
       return status && ["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_USER"].includes(status)
         ? false
@@ -282,12 +286,23 @@ export function TemplatePicker({
               const values = Object.fromEntries(
                 textRules.map((rule) => [rule.slot_id ?? "", textValues[rule.slot_id ?? ""] ?? ""]),
               );
+              const signature = JSON.stringify([
+                chosenRecordingId,
+                detailQuery.data.id,
+                detailQuery.data.version,
+                values,
+              ]);
+              let pending = pendingKey.current;
+              if (!pending || pending.signature !== signature) {
+                pending = { signature, key: crypto.randomUUID() };
+                pendingKey.current = pending;
+              }
               startMutation.mutate({
                 recording_id: chosenRecordingId,
                 template_id: detailQuery.data.id,
                 template_version: detailQuery.data.version,
                 text_values: values,
-                idempotency_key: crypto.randomUUID(),
+                idempotency_key: pending.key,
               });
             }}
           >
