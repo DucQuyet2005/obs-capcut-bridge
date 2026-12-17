@@ -26,7 +26,7 @@ Khuyến nghị: workflow ổn định nhất là **project đã edit xong trong
 - `template_versions`: `version, content_hash` (đổi khi nội dung draft đổi), **`fingerprint`** (đổi khi *phong cách* đổi), `features_json`, `snapshot_path`, `analysis_json`, `mapping_json`.
 - `draft_observations`: bộ nhớ của watcher — `path, content_hash, fingerprint, mtime, size, matched_template_id`.
 - `template_suggestions`: đề xuất đang chờ/đã xử lý — `kind (new_style|new_version), fingerprint, draft_path (đại diện), member_count, matched_template_id, similarity, status (pending|accepted|dismissed), summary_json`.
-Snapshot nhẹ: chỉ `draft_content.json`, `draft_meta_info.json`, `draft_cover.jpg` (không copy media).
+Snapshot nhẹ: chỉ `draft_content.json`, `draft_meta_info.json`, `draft_cover.jpg` (không copy media của video). Riêng package `captured_template` (phase 02c) còn chép nhạc nền vào `assets/` và có `manifest.json`; package này bất biến — `refresh` không bao giờ ghi lại nó, version mới chỉ sinh từ `update_mapping`/capture.
 
 ## 4. Phân tích: Timeline Inventory (generic)
 `draft_reader` biến một draft bất kỳ thành **inventory**: mỗi segment của mỗi track là một *item* gồm `track_index, kind (video|audio|text|sticker|effect|…), start/duration, speed, keyframe_count`, các **tham chiếu vật liệu** (`extra_material_refs` được tra ngược vào *mọi* danh sách `materials.*` → `category:định danh bền` như hiệu ứng/animation/transition/filter/font/canvas), cùng thuộc tính kiểu dáng của text (font, cỡ chữ). Không cần biết trước từng loại hiệu ứng: loại nào cũng được ghi nhận theo category + id, và **giữ nguyên** khi clone.

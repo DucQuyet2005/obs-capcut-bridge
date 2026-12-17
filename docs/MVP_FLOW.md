@@ -37,4 +37,4 @@ Worker Phase 4 thử mở đúng clone và export bằng UIA trên phiên bản/
 Lịch sử job, danh sách video đã xuất; mở video / thư mục / project CapCut; (sau này) đăng TikTok.
 
 ## 5. Trạng thái triển khai
-Xem [ROADMAP.md](ROADMAP.md). Phase 4 code được triển khai; automated/live CapCut validation chưa chạy.
+Xem [ROADMAP.md](ROADMAP.md). Phase 4 code được triển khai và đã chạy live từng bước (mở project, hộp thoại Export, chọn thư mục, export, đóng CapCut); chưa nghiệm thu end-to-end nhiều lần liên tiếp. Driver tìm control theo class/bố cục và click bằng PostMessage (CapCut 4.6 không đặt tên control).

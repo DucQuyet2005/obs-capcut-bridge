@@ -304,7 +304,7 @@ def discover_drafts_root(config: Settings = settings) -> str | None:
     return str(catalog_dir)
 
 
-def _json_object(path: Path) -> dict[str, Any]:
+def json_object(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError):
@@ -330,8 +330,8 @@ def list_drafts(root: str | Path | None) -> DraftListing:
             content_path = folder / "draft_content.json"
             if not content_path.is_file():
                 continue
-            metadata = _json_object(folder / "draft_meta_info.json")
-            content = _json_object(content_path)
+            metadata = json_object(folder / "draft_meta_info.json")
+            content = json_object(content_path)
             duration = metadata.get("tm_duration")
             tracks = content.get("tracks")
             has_video = isinstance(tracks, list) and any(

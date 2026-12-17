@@ -38,7 +38,7 @@ class ExportRequest:
     timeout_seconds: int
 
 
-def _safe_filename(value: str) -> str:
+def safe_filename(value: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", value).strip(" .")
     cleaned = cleaned[:120].rstrip(" .") or "CapCut Export"
     if re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", cleaned.split(".")[0], re.IGNORECASE):
@@ -55,7 +55,7 @@ def build_output_path(
     configured = export_mapping.get("output_dir")
     root = Path(str(configured)).expanduser() if configured else Path(config.capcut_output_dir)
     destination = root.resolve() / f"job-{job_id:06d}"
-    return destination / f"{_safe_filename(project_name)}.mp4"
+    return destination / f"{safe_filename(project_name)}.mp4"
 
 
 class CapCutUiaAutomation:
@@ -134,7 +134,7 @@ class CapCutUiaAutomation:
         # with the project name (the text typed in the dock).
         folder = request.output_path.parent
         folder.mkdir(parents=True, exist_ok=True)
-        exported = folder / f"{_safe_filename(request.project_name)}.mp4"
+        exported = folder / f"{safe_filename(request.project_name)}.mp4"
         for path in {exported, request.output_path}:
             if path.exists():
                 raise CapCutAutomationError(

@@ -1,5 +1,14 @@
 # Roadmap
 
+## 2026-12-17 — Sửa lô lỗi từ /code-review toàn bộ phase (A–G)
+
+- A (export): chỉ đóng CapCut do chính job khởi động (phiên người dùng đang mở chỉ bị đóng cửa sổ editor); chờ export kiểm tra hủy; `stop()` báo luồng automation dừng; `start` dọn draft khi lỗi bất ngờ; `retryable` theo mã lỗi; xác minh thủ công từ chối file cũ hơn job hoặc thuộc job khác (`export_not_from_this_job`).
+- B (template): `refresh` không còn ghi lại `captured_template`; một draft hỏng không làm hỏng danh sách khám phá; `import_draft` lỗi thì dọn thư mục version; `delete` chặn khi job đang dùng (`template_in_use`) và gán lại mặc định.
+- C/D: khóa chung cho quét draft (watcher + POST scan); `accept` đánh dấu suggestion xong trước bước đặt mặc định; lifespan dừng đủ thành phần dù một thành phần lỗi.
+- F (scripts): `stop-installed` đợi tiến trình thoát; `launch-installed` không mở bản thứ hai khi bản cũ đang khởi động và giữ log lần trước (`.log.1`).
+- G: `.gitignore` thêm `storage/capcut_exe.cache`; `safe_filename`/`json_object` thành public; docs TEMPLATE_MANAGEMENT/MVP_FLOW khớp code.
+- Chưa làm (cần CapCut thật hoặc quyết định): đặt Name/resolution/FPS qua UI; fade nhạc, guard tỷ lệ/audio tách/compound/speed; chuyển template cũ sang package mới; tách `ui_automation.py`; bảng `application_settings` đi ngược câu "không thêm bảng mới" của phase 5; `/templates/latest` còn gọi `refresh` cho template follow_latest; lô E (frontend) và Playwright e2e.
+
 ## 2026-12-17 — Review toàn bộ phase: dọn trạng thái sau thất bại
 
 - Review (/code-review từ commit đầu) phát hiện: sau lỗi giữa chừng CapCut vẫn mở nên lần sau gặp `capcut_session_ambiguous`; `_Veil` chỉ trả alpha nên cửa sổ còn sót vẫn click-through; Cancel khi đang lỗi làm job kẹt EXPORTING.

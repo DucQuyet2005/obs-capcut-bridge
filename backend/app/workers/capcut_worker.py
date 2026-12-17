@@ -15,7 +15,7 @@ from sqlalchemy import select
 from app.core.config import Settings, settings
 from app.database import SessionLocal
 from app.domain.jobs import JobStatus
-from app.integrations.capcut.discovery import _json_object
+from app.integrations.capcut.discovery import json_object
 from app.integrations.capcut.ui_automation import (
     CapCutAutomationError,
     CapCutUiaAutomation,
@@ -201,7 +201,7 @@ class CapCutJobQueue:
                 if not isinstance(export, dict):
                     raise TypeError("template export settings are invalid")
                 draft = Path(record.draft_path or "")
-                meta = _json_object(draft / "draft_meta_info.json")
+                meta = json_object(draft / "draft_meta_info.json")
                 project_name = str(meta.get("draft_name") or draft.name)
                 resolution = str(export.get("resolution", "1920x1080"))
                 fps = float(export.get("fps", 30))

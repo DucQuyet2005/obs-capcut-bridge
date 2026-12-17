@@ -36,3 +36,6 @@ storage/templates/*
 !storage/templates/.gitkeep
 .pytest_tmp*/
 backend/.pytest_tmp*/
+
+# Runtime cache written by CapCut discovery
+storage/capcut_exe.cache

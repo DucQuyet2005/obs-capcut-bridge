@@ -22,16 +22,23 @@ if ((Test-Path $pidFile) -and (Test-Path $startFile)) {
   $oldStart = [long](Get-Content -Raw $startFile)
   $oldProcess = Get-Process -Id $oldId -ErrorAction SilentlyContinue
   if ($oldProcess -and $oldProcess.StartTime.Ticks -eq $oldStart) {
-    try {
-      Invoke-RestMethod -TimeoutSec 2 "http://127.0.0.1:$port/api/v1/health" | Out-Null
-      Write-Host "OBS CapCut Bridge is already running on port $port."
-      exit 0
-    } catch { }
+    # The tracked process is alive; it may still be starting (autostart plus a manual
+    # launch). Wait for it instead of starting a second instance.
+    for ($wait = 0; $wait -lt 30; $wait++) {
+      try {
+        Invoke-RestMethod -TimeoutSec 2 "http://127.0.0.1:$port/api/v1/health" | Out-Null
+        Write-Host "OBS CapCut Bridge is already running on port $port."
+        exit 0
+      } catch { Start-Sleep -Seconds 1 }
+    }
+    throw "OBS CapCut Bridge process $oldId is running but not healthy. Run scripts/stop-installed.ps1 and retry."
   }
 }
 
 $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) { throw "Port $port is occupied by another process. Check scripts/doctor.ps1 before starting." }
+# Keep the previous run's logs: Start-Process truncates the redirect targets.
+foreach ($log in $stdout, $stderr) { if (Test-Path $log) { Move-Item -LiteralPath $log -Destination "$log.1" -Force -ErrorAction SilentlyContinue } }
 $process = Start-Process -FilePath $exe -WorkingDirectory $runtime -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 $process.Id | Set-Content -LiteralPath $pidFile
 $process.StartTime.Ticks | Set-Content -LiteralPath $startFile

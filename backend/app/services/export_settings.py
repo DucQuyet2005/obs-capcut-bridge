@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.integrations.capcut.ui_automation import _safe_filename
+from app.integrations.capcut.ui_automation import safe_filename
 from app.models import ApplicationSettingRecord, JobRecord
 
 
@@ -71,7 +71,7 @@ def allocate_export_path(session: Session, job_id: int, title: str) -> Path:
         for value in (output_path, None if status in abandoned else candidate_path)
         if value
     }
-    stem = _safe_filename(title)
+    stem = safe_filename(title)
     candidate = root / f"{stem}.mp4"
     counter = 0
     while candidate.exists() or str(candidate).casefold() in reserved:
