@@ -20,7 +20,7 @@ from app.integrations.capcut.discovery import discover_capcut, discover_drafts_r
 from app.integrations.capcut.draft_cloner import is_generated_draft
 from app.integrations.capcut.draft_reader import analyze, load_draft
 from app.integrations.capcut.models import DraftAnalysis, DraftInfo
-from app.models import TemplateRecord, TemplateVersionRecord
+from app.models import JobRecord, TemplateRecord, TemplateVersionRecord
 
 
 class TemplateInputError(ValueError):
@@ -523,7 +523,10 @@ class TemplateService:
         for draft in listing.drafts:
             if self._normalized(Path(draft.path)) in imported:
                 continue
-            analysis = analyze(load_draft(draft.path), config=self.config)
+            try:
+                analysis = analyze(load_draft(draft.path), config=self.config)
+            except (OSError, ValueError):
+                continue  # one unreadable draft must not hide every other draft
             result.append(self._candidate(draft, analysis))
         result.sort(key=lambda item: item["modified_at"], reverse=True)
         return {"status": listing.state, "reason": listing.reason, "items": result}
@@ -565,7 +568,10 @@ class TemplateService:
                 existing.follow_latest = True
                 self.session.commit()
             return existing
-        metadata = load_draft(source).meta
+        try:
+            metadata = load_draft(source).meta
+        except (OSError, ValueError) as exc:
+            raise TemplateInputError("draft_unreadable", "Draft content could not be read.") from exc
         _, analysis, _ = self._read(source)
         if metadata.get("tm_duration") == 0 or not any(
             slot.role == "main_video" for slot in analysis.slots
@@ -581,7 +587,12 @@ class TemplateService:
         )
         self.session.add(template)
         self.session.flush()
-        self._new_version(template, source, 1)
+        try:
+            self._new_version(template, source, 1)
+        except Exception:
+            self.session.rollback()
+            shutil.rmtree(self.storage_root / template.id, ignore_errors=True)
+            raise
         if (
             self.session.scalar(
                 select(TemplateRecord.id).where(TemplateRecord.is_default.is_(True))
@@ -645,6 +656,10 @@ class TemplateService:
 
     def refresh(self, template_id: str) -> TemplateRecord:
         template = self.get(template_id)
+        if template.kind == "captured_template":
+            # A captured package is self-contained and immutable; a changed source draft
+            # must never rewrite it (new versions come only from update_mapping/capture).
+            return template
         if template.follow_latest:
             try:
                 resolved_source = self._normalized(self.resolve_latest_draft())
@@ -749,12 +764,31 @@ class TemplateService:
     def delete(self, template_id: str) -> None:
         template = self.get(template_id)
         snapshot = self.storage_root / template.id
+        in_use = self.session.scalar(
+            select(JobRecord.id).where(
+                JobRecord.status.in_(
+                    ("QUEUED", "OPENING_CAPCUT", "EDITING", "EXPORTING", "VERIFYING_OUTPUT")
+                ),
+                JobRecord.template_path.startswith(str(snapshot), autoescape=True),
+            )
+        )
+        if in_use is not None:
+            raise TemplateInputError(
+                "template_in_use", "A job that uses this template is still active.", 409
+            )
+        was_default = template.is_default
         for version in self.versions(template_id):
             self.session.delete(version)
         self.session.delete(template)
+        self.session.flush()
+        if was_default:
+            successor = self.session.scalar(
+                select(TemplateRecord).order_by(TemplateRecord.last_used_at.desc().nulls_last())
+            )
+            if successor is not None:
+                successor.is_default = True
         self.session.commit()
-        if snapshot.exists():
-            shutil.rmtree(snapshot)
+        shutil.rmtree(snapshot, ignore_errors=True)
 
     def capcut_status(self) -> dict[str, Any]:
         try:

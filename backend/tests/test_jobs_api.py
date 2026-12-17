@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -132,7 +132,7 @@ def test_verify_output_completes_job_only_after_ffprobe_passes(tmp_path, monkeyp
     (draft / "draft_meta_info.json").write_text(json.dumps({"tm_duration": 16_400_000}))
     output = tmp_path / "Day 464.mp4"
     output.write_bytes(b"mp4")
-    now = datetime.now(UTC)
+    now = datetime.now(UTC) - timedelta(minutes=1)  # the job predates its export
     with SessionLocal() as session:
         record = JobRecord(
             status="WAITING_FOR_USER",
@@ -302,3 +302,34 @@ def test_cancel_preserves_draft_and_retry_uses_new_job_key(monkeypatch) -> None:
             "text_values": {"title": "Lesson 8"},
             "idempotency_key": "cancel-retry-new",
         }
+
+
+def test_manual_verify_rejects_export_older_than_the_job(tmp_path) -> None:
+    draft = tmp_path / "draft"
+    draft.mkdir()
+    (draft / "draft_meta_info.json").write_text(json.dumps({"tm_duration": 16_400_000}))
+    stale = tmp_path / "Old.mp4"
+    stale.write_bytes(b"mp4")
+    later = datetime.now(UTC) + timedelta(minutes=5)
+    with SessionLocal() as session:
+        record = JobRecord(
+            status="WAITING_FOR_USER",
+            source_path="source.mkv",
+            template_path="template",
+            draft_path=str(draft),
+            request_json="{}",
+            idempotency_key="stale-export-key",
+            progress=90,
+            message="m",
+            created_at=later,
+            updated_at=later,
+        )
+        session.add(record)
+        session.commit()
+        job_id = record.id
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/jobs/{job_id}/verify-output", json={"output_path": str(stale)}
+        )
+    assert response.status_code == 422
+    assert response.json()["code"] == "export_not_from_this_job"
