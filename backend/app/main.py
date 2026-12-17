@@ -1,3 +1,4 @@
+import logging
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -32,17 +33,24 @@ async def lifespan(application: FastAPI):
     application.state.draft_watcher = draft_watcher
     capcut_worker = CapCutJobQueue(settings)
     application.state.capcut_worker = capcut_worker
-    draft_watcher.start()
-    if settings.obs_enabled:
-        obs_gateway.start()
-    await capcut_worker.start()
     try:
+        # Inside the try so a failing start still stops whatever already started, and
+        # one failing stop() cannot skip the others.
+        draft_watcher.start()
+        if settings.obs_enabled:
+            obs_gateway.start()
+        await capcut_worker.start()
         yield
     finally:
-        await capcut_worker.stop()
-        draft_watcher.stop()
-        if settings.obs_enabled:
-            obs_gateway.stop()
+        for stop in (capcut_worker.stop, draft_watcher.stop, obs_gateway.stop):
+            if stop == obs_gateway.stop and not settings.obs_enabled:
+                continue
+            try:
+                result = stop()
+                if hasattr(result, "__await__"):
+                    await result
+            except Exception:
+                logging.getLogger(__name__).exception("Shutdown step failed")
 
 
 app = FastAPI(title="OBS CapCut Bridge", version="0.1.0", lifespan=lifespan)

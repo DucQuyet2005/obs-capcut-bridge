@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -53,6 +54,9 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+_SCAN_LOCK = threading.Lock()
+
+
 class TemplateSuggestionService:
     def __init__(self, session: Session, config: Settings = settings) -> None:
         self.session = session
@@ -60,6 +64,11 @@ class TemplateSuggestionService:
 
     # ------------------------------------------------------------------ scan
     def scan(self, *, now: float | None = None) -> dict[str, Any]:
+        # The watcher thread and POST /scan must not analyse the same drafts at once.
+        with _SCAN_LOCK:
+            return self._scan(now=now)
+
+    def _scan(self, *, now: float | None = None) -> dict[str, Any]:
         listing = list_drafts(discover_drafts_root(self.config))
         if listing.state == "unavailable":
             return {"status": "unavailable", "reason": listing.reason, "analyzed": 0}
@@ -289,11 +298,14 @@ class TemplateSuggestionService:
             )
         else:
             template = templates.import_draft(suggestion.draft_path, name or suggestion.draft_name)
-        if set_default:
-            templates.set_default(template.id)
+        # Resolve the suggestion first: the template already exists, so a failure in a
+        # later step must not leave it pending (accepting again would duplicate it).
         suggestion.status = "accepted"
         suggestion.result_template_id = template.id
         suggestion.resolved_at = datetime.now(UTC)
+        self.session.commit()
+        if set_default:
+            templates.set_default(template.id)
         for observation in self.session.scalars(
             select(DraftObservationRecord).where(DraftObservationRecord.suggestion_id == suggestion.id)
         ):
