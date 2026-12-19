@@ -93,18 +93,37 @@ class CapCutUiaAutomation:
                 "Install the optional Windows CapCut automation dependencies to enable export.",
             ) from exc
 
+        arguments = (
+            Application,
+            exe_path,
+            request,
+            set_project_opened,
+            set_exporting,
+            is_cancelled,
+        )
+        if not _capcut_pids():
+            # CapCut has no headless export, so it runs on a private invisible Windows
+            # desktop: nothing it creates can ever appear on the user's screen.
+            return _run_on_hidden_desktop(lambda desktop: self._run(*arguments, desktop=desktop))
+        # The user's own CapCut session is already on the visible desktop; it cannot be
+        # moved, so its windows are only kept transparent while the job drives it.
         with _Veil():
-            return self._run(
-                Application, exe_path, request, set_project_opened, set_exporting, is_cancelled
-            )
+            return self._run(*arguments)
 
     def _run(
-        self, application_type, exe_path, request, set_project_opened, set_exporting, is_cancelled
+        self,
+        application_type,
+        exe_path,
+        request,
+        set_project_opened,
+        set_exporting,
+        is_cancelled,
+        desktop=None,
     ):
         # Only a CapCut this job started may be closed afterwards; a session the user
         # already had open is left running (the editor opened by the job is closed).
         launched = not _capcut_pids()
-        app = self._connect_or_start(application_type, exe_path)
+        app = self._connect_or_start(application_type, exe_path, desktop)
         window = self._main_window(app)
         window = self._open_exact_project(window, request)
         try:
@@ -143,6 +162,7 @@ class CapCutUiaAutomation:
                     "rename or move it, then retry.",
                 )
         self._choose_folder(dialog, folder)
+        before = {p.name for p in folder.glob("*.mp4")}
         # Resolution/FPS stay as CapCut remembers them; ffprobe verifies them afterwards.
         if is_cancelled():
             raise CapCutAutomationError("job_cancelled", "Cancellation accepted before export.")
@@ -154,14 +174,16 @@ class CapCutUiaAutomation:
                 "capcut_export_start_failed", "CapCut could not start the export."
             ) from exc
         set_exporting()
-        self._wait_for_export(exported, request.timeout_seconds, is_cancelled)
+        produced = self._wait_for_export(
+            folder, before, request.project_name, request.timeout_seconds, is_cancelled
+        )
         # CapCut keeps the MP4 open (share panel); closing it releases the file.
         if launched:
             self._close_capcut(window)
         else:
             self._close_editor(window)
-        if exported != request.output_path:
-            self._move_when_released(exported, request.output_path)
+        if produced != request.output_path:
+            self._move_when_released(produced, request.output_path)
         return request.output_path
 
     @staticmethod
@@ -216,7 +238,7 @@ class CapCutUiaAutomation:
                 time.sleep(1)
 
     @staticmethod
-    def _connect_or_start(application_type, exe_path: str):
+    def _connect_or_start(application_type, exe_path: str, desktop=None):
         try:
             handle = _running_window_handle(exe_path)
             if handle:
@@ -235,15 +257,18 @@ class CapCutUiaAutomation:
                     "CapCut is running but its UIA window could not be attached.",
                 )
             try:
-                import subprocess
+                if desktop is not None:
+                    pid = desktop.launch(exe_path)
+                else:
+                    import subprocess
 
-                startup = subprocess.STARTUPINFO()
-                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                startup.wShowWindow = 4  # SW_SHOWNOACTIVATE: do not steal focus
-                process = subprocess.Popen(
-                    [exe_path], cwd=str(Path(exe_path).parent), startupinfo=startup
-                )
-                return application_type(backend="uia").connect(process=process.pid, timeout=30)
+                    startup = subprocess.STARTUPINFO()
+                    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    startup.wShowWindow = 4  # SW_SHOWNOACTIVATE: do not steal focus
+                    pid = subprocess.Popen(
+                        [exe_path], cwd=str(Path(exe_path).parent), startupinfo=startup
+                    ).pid
+                return application_type(backend="uia").connect(process=pid, timeout=30)
             except Exception as exc:
                 raise CapCutAutomationError(
                     "capcut_launch_failed", "CapCut could not be opened for this job."
@@ -541,28 +566,44 @@ class CapCutUiaAutomation:
 
     @staticmethod
     def _wait_for_export(
-        video: Path, timeout_seconds: int, is_cancelled: Callable[[], bool] | None = None
+        folder: Path,
+        before: set[str],
+        project_name: str,
+        timeout_seconds: int,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> Path:
-        """Wait until CapCut has finished writing ``video`` (stable size, temp folder gone)."""
-        temp = video.parent / "__capcut_export_temp_folder__"
+        """Wait for the NEW MP4 CapCut writes into ``folder`` (stable size, temp folder gone).
+
+        CapCut may rename the file ("Name(1).mp4") when it believes the name is taken, so
+        the result is detected as a file that was not in the folder before the export.
+        """
+        temp = folder / "__capcut_export_temp_folder__"
+        wanted = f"{safe_filename(project_name)}.mp4".casefold()
         deadline = time.monotonic() + timeout_seconds
-        previous = -1
+        previous: tuple[str, int] | None = None
         stable = 0
         while time.monotonic() < deadline:
             time.sleep(1)
             if is_cancelled is not None and is_cancelled():
                 raise CapCutAutomationError("job_cancelled", "Cancellation accepted during export.")
+            current: tuple[str, int] | None = None
             try:
-                size = video.stat().st_size if video.is_file() and not temp.exists() else -1
+                if not temp.exists():
+                    fresh = [
+                        p for p in folder.glob("*.mp4") if p.is_file() and p.name not in before
+                    ]
+                    fresh.sort(key=lambda p: (p.name.casefold() != wanted, p.name))
+                    if fresh:
+                        current = (fresh[0].name, fresh[0].stat().st_size)
             except OSError:
-                size = -1
-            if size > 0 and size == previous:
+                current = None
+            if current is not None and current[1] > 0 and current == previous:
                 stable += 1
                 if stable >= 3:
-                    return video
+                    return folder / current[0]
             else:
                 stable = 0
-            previous = size
+            previous = current
         raise CapCutAutomationError(
             "capcut_export_timeout",
             "CapCut did not produce a finished MP4 before the export timeout.",
@@ -650,6 +691,154 @@ def _post_click(handle: int, control) -> None:
     for message, keys in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):  # move, down, up
         user32.PostMessageW(handle, message, keys, position)
         time.sleep(0.05)
+
+
+class _HiddenDesktop:
+    """A private Windows desktop that is never displayed; CapCut is launched onto it."""
+
+    def __init__(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._user32.CreateDesktopW.restype = wintypes.HANDLE
+        self._user32.CreateDesktopW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.LPVOID,
+        ]
+        self._user32.GetThreadDesktop.restype = wintypes.HANDLE
+        self._user32.SetThreadDesktop.argtypes = [wintypes.HANDLE]
+        self._user32.CloseDesktop.argtypes = [wintypes.HANDLE]
+        self._kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        self._original = self._user32.GetThreadDesktop(self._kernel32.GetCurrentThreadId())
+        self.name = f"occb_hidden_{os.getpid()}_{int(time.time())}"
+        self._handle = self._user32.CreateDesktopW(self.name, None, None, 0, 0x10000000, None)
+        if not self._handle or not self._user32.SetThreadDesktop(self._handle):
+            raise OSError("A private desktop could not be created.")
+
+    def launch(self, exe_path: str) -> int:
+        import ctypes
+        from ctypes import wintypes
+
+        class StartupInfo(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("lpReserved", wintypes.LPWSTR),
+                ("lpDesktop", wintypes.LPWSTR),
+                ("lpTitle", wintypes.LPWSTR),
+                ("dwX", wintypes.DWORD),
+                ("dwY", wintypes.DWORD),
+                ("dwXSize", wintypes.DWORD),
+                ("dwYSize", wintypes.DWORD),
+                ("dwXCountChars", wintypes.DWORD),
+                ("dwYCountChars", wintypes.DWORD),
+                ("dwFillAttribute", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD),
+                ("wShowWindow", wintypes.WORD),
+                ("cbReserved2", wintypes.WORD),
+                ("lpReserved2", ctypes.c_void_p),
+                ("hStdInput", wintypes.HANDLE),
+                ("hStdOutput", wintypes.HANDLE),
+                ("hStdError", wintypes.HANDLE),
+            ]
+
+        class ProcessInfo(ctypes.Structure):
+            _fields_ = [
+                ("hProcess", wintypes.HANDLE),
+                ("hThread", wintypes.HANDLE),
+                ("dwProcessId", wintypes.DWORD),
+                ("dwThreadId", wintypes.DWORD),
+            ]
+
+        startup = StartupInfo()
+        startup.cb = ctypes.sizeof(startup)
+        startup.lpDesktop = f"WinSta0\\{self.name}"
+        info = ProcessInfo()
+        if not self._kernel32.CreateProcessW(
+            exe_path,
+            None,
+            None,
+            None,
+            False,
+            0,
+            None,
+            str(Path(exe_path).parent),
+            ctypes.byref(startup),
+            ctypes.byref(info),
+        ):
+            raise OSError("CapCut could not be started on the private desktop.")
+        self._kernel32.CloseHandle(info.hThread)
+        self._kernel32.CloseHandle(info.hProcess)
+        return int(info.dwProcessId)
+
+    def close(self) -> None:
+        # Nothing may stay behind on an invisible desktop: stop any leftover CapCut.
+        for pid in _capcut_pids():
+            _terminate(pid)
+        self._user32.SetThreadDesktop(self._original)
+        self._user32.CloseDesktop(self._handle)
+
+
+def _terminate(pid: int) -> None:
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenProcess(0x0001, False, pid)  # PROCESS_TERMINATE
+    if handle:
+        kernel32.TerminateProcess(handle, 1)
+        kernel32.CloseHandle(handle)
+
+
+def _run_on_hidden_desktop(work):
+    """Run ``work(desktop)`` on a fresh thread attached to a private invisible desktop.
+
+    A thread can only switch desktop while it owns no windows or hooks, so a new thread
+    is used instead of the pooled worker thread.
+    """
+    import threading
+
+    outcome: dict[str, object] = {}
+
+    def target() -> None:
+        desktop = None
+        singletons = None
+        saved = None
+        try:
+            desktop = _HiddenDesktop()
+            # pywinauto keeps one process-wide UIA client bound to the desktop it was
+            # created on; this thread needs its own, created after the desktop switch.
+            from pywinauto import uia_defines
+
+            singletons = type(uia_defines.IUIA)._instances
+            saved = singletons.pop(uia_defines.IUIA, None)
+            outcome["value"] = work(desktop)
+        except BaseException as exc:  # noqa: BLE001 - re-raised on the calling thread.
+            outcome["error"] = exc
+        finally:
+            if singletons is not None:
+                singletons.pop(uia_defines.IUIA, None)
+                if saved is not None:
+                    singletons[uia_defines.IUIA] = saved
+            if desktop is not None:
+                with suppress(Exception):
+                    desktop.close()
+
+    thread = threading.Thread(target=target, name="capcut-hidden-desktop", daemon=True)
+    thread.start()
+    thread.join()
+    if "error" in outcome:
+        error = outcome["error"]
+        if isinstance(error, OSError) and not isinstance(error, CapCutAutomationError):
+            raise CapCutAutomationError(
+                "capcut_launch_failed", "CapCut could not be opened in the background."
+            ) from error
+        raise error  # type: ignore[misc]
+    return outcome["value"]
 
 
 class _Veil:

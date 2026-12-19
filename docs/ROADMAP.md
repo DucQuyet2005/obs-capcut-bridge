@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2026-12-19 — CapCut chạy hoàn toàn ngầm (desktop ẩn) + nhận file export theo thư mục
+
+- **Nguyên nhân hiện UI**: cơ chế "che" cũ (WinEvent hook làm cửa sổ trong suốt sau khi tạo) luôn có độ trễ; đo thực tế 9–12 cửa sổ CapCut lọt ra màn hình (cửa sổ chính, hộp thoại Export, popup), có lần cửa sổ chính không bị che suốt phiên.
+- **Khắc phục**: khi CapCut chưa chạy, driver tạo một **desktop Windows riêng không hiển thị** (`CreateDesktopW`), khởi chạy CapCut lên đó (`CreateProcessW` + `lpDesktop`) và điều khiển bằng một thread gắn desktop đó (UIA client riêng cho thread). Không cửa sổ nào có thể xuất hiện trên màn hình người dùng. Phiên CapCut người dùng tự mở sẵn (không thể chuyển desktop) vẫn dùng cơ chế che cũ. Kết thúc luôn tắt mọi CapCut còn sót trên desktop ẩn.
+- **Đã đo live (CapCut 4.6.0, draft Day 470, xuất ra thư mục tạm)**: 0 cửa sổ lọt ra màn hình; mở project ~40 s, export xong ~60 s, tổng ~111 s, MP4 đầy đủ, CapCut tự đóng.
+- **Sửa nhận file**: CapCut tự đổi tên `Name(1).mp4` khi tên đã tồn tại ở thư mục nó nhớ → chờ **MP4 mới** xuất hiện trong thư mục (so với ảnh chụp trước khi bấm Export) rồi đổi về tên job; trước đây chờ đúng tên nên timeout.
+- Backend 127 passed/1 skipped. Chưa xác minh: lần Start Editing đầy đủ từ dock trên bản đóng gói mới.
+
 ## 2026-12-17 — Sửa lô lỗi từ /code-review toàn bộ phase (A–G)
 
 - A (export): chỉ đóng CapCut do chính job khởi động (phiên người dùng đang mở chỉ bị đóng cửa sổ editor); chờ export kiểm tra hủy; `stop()` báo luồng automation dừng; `start` dọn draft khi lỗi bất ngờ; `retryable` theo mã lỗi; xác minh thủ công từ chối file cũ hơn job hoặc thuộc job khác (`export_not_from_this_job`).

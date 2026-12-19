@@ -6,7 +6,7 @@ CapCut Desktop là engine edit và render duy nhất. Tool không tự render. P
 | Tầng | Cơ chế | Dùng khi | Độ tin cậy |
 |---|---|---|---|
 | A. Draft clone | Sao chép thư mục draft + patch JSON (media, thời lượng, text) | `draft_project` có cấu trúc đã phân tích | Cao, tất định, không cần UI |
-| B. UI automation | `pywinauto` UIA tìm control theo class/bố cục (CapCut 4.6 không đặt tên control); click bằng PostMessage (không di chuột/đổi focus); hộp thoại chọn thư mục điều khiển bằng control có tên; cửa sổ CapCut được che trong suốt job; tự đóng popup (vd. Version update); export thẳng vào thư mục đã lưu, tự đóng CapCut và hiện toast khi xong; sau thất bại tự đóng CapCut để lần sau chạy sạch | các control đúng phiên bản được UIA nhận diện | Đã chạy live từng bước; chưa nghiệm thu end-to-end nhiều lần; thiếu control thì fallback |
+| B. UI automation | `pywinauto` UIA tìm control theo class/bố cục (CapCut 4.6 không đặt tên control); click bằng PostMessage (không di chuột/đổi focus); hộp thoại chọn thư mục điều khiển bằng control có tên; CapCut chạy trên desktop Windows ẩn riêng (không hiện gì lên màn hình; nếu người dùng đã mở sẵn CapCut thì chỉ che trong suốt); tự đóng popup (vd. Version update); export thẳng vào thư mục đã lưu, tự đóng CapCut và hiện toast khi xong; sau thất bại tự đóng CapCut để lần sau chạy sạch | các control đúng phiên bản được UIA nhận diện | Đã chạy live từng bước; chưa nghiệm thu end-to-end nhiều lần; thiếu control thì fallback |
 | C. Bàn giao thủ công | `WAITING_FOR_USER`: mở project sẵn sàng, người dùng export; tool phát hiện file và verify | A hoặc B thất bại/không hỗ trợ | Luôn khả dụng |
 Không phụ thuộc một tầng duy nhất; mỗi job ghi tầng đã dùng và lý do fallback.
 

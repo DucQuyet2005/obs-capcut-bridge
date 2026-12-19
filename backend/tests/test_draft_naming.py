@@ -89,12 +89,23 @@ def test_driver_counts_projects_from_capcut_catalog(tmp_path: Path, monkeypatch)
     assert CapCutUiaAutomation._is_newest(request)
 
 
-def test_wait_for_export_returns_single_finished_mp4(tmp_path: Path):
+def test_wait_for_export_returns_new_finished_mp4(tmp_path: Path):
     from app.integrations.capcut.ui_automation import CapCutUiaAutomation
 
+    (tmp_path / "Old.mp4").write_bytes(b"old")
     video = tmp_path / "Day 467.mp4"
     video.write_bytes(b"x" * 10)
-    assert CapCutUiaAutomation._wait_for_export(video, 10) == video
+    assert CapCutUiaAutomation._wait_for_export(tmp_path, {"Old.mp4"}, "Day 467", 10) == video
+
+
+def test_wait_for_export_detects_capcut_renamed_file(tmp_path: Path):
+    from app.integrations.capcut.ui_automation import CapCutUiaAutomation
+
+    (tmp_path / "Day 470.mp4").write_bytes(b"old")
+    renamed = tmp_path / "Day 470(1).mp4"
+    renamed.write_bytes(b"x" * 10)
+    result = CapCutUiaAutomation._wait_for_export(tmp_path, {"Day 470.mp4"}, "Day 470", 10)
+    assert result == renamed
 
 
 def test_wait_for_export_times_out_while_capcut_temp_folder_exists(tmp_path: Path):
@@ -105,7 +116,7 @@ def test_wait_for_export_times_out_while_capcut_temp_folder_exists(tmp_path: Pat
     (tmp_path / "Day 467.mp4").write_bytes(b"x")
     (tmp_path / "__capcut_export_temp_folder__").mkdir()
     with pytest.raises(CapCutAutomationError) as error:
-        CapCutUiaAutomation._wait_for_export(tmp_path / "Day 467.mp4", 2)
+        CapCutUiaAutomation._wait_for_export(tmp_path, set(), "Day 467", 2)
     assert error.value.code == "capcut_export_timeout"
 
 
@@ -115,7 +126,7 @@ def test_wait_for_export_stops_when_cancelled(tmp_path):
     from app.integrations.capcut.ui_automation import CapCutAutomationError, CapCutUiaAutomation
 
     with pytest.raises(CapCutAutomationError) as error:
-        CapCutUiaAutomation._wait_for_export(tmp_path / "Day 1.mp4", 30, lambda: True)
+        CapCutUiaAutomation._wait_for_export(tmp_path, set(), "Day 1", 30, lambda: True)
     assert error.value.code == "job_cancelled"
 
 
