@@ -6,7 +6,8 @@
 - **Khắc phục**: khi CapCut chưa chạy, driver tạo một **desktop Windows riêng không hiển thị** (`CreateDesktopW`), khởi chạy CapCut lên đó (`CreateProcessW` + `lpDesktop`) và điều khiển bằng một thread gắn desktop đó (UIA client riêng cho thread). Không cửa sổ nào có thể xuất hiện trên màn hình người dùng. Phiên CapCut người dùng tự mở sẵn (không thể chuyển desktop) vẫn dùng cơ chế che cũ. Kết thúc luôn tắt mọi CapCut còn sót trên desktop ẩn.
 - **Đã đo live (CapCut 4.6.0, draft Day 470, xuất ra thư mục tạm)**: 0 cửa sổ lọt ra màn hình; mở project ~40 s, export xong ~60 s, tổng ~111 s, MP4 đầy đủ, CapCut tự đóng.
 - **Sửa nhận file**: CapCut tự đổi tên `Name(1).mp4` khi tên đã tồn tại ở thư mục nó nhớ → chờ **MP4 mới** xuất hiện trong thư mục (so với ảnh chụp trước khi bấm Export) rồi đổi về tên job; trước đây chờ đúng tên nên timeout.
-- Backend 127 passed/1 skipped. Chưa xác minh: lần Start Editing đầy đủ từ dock trên bản đóng gói mới.
+- **Lỗi phát hiện khi chạy thật (job 28)**: CapCut ghi file tạm `<uuid>.mp4` rồi mới đổi sang `Name.mp4`; detector chộp file tạm → `FileNotFoundError` bị báo nhầm `capcut_launch_failed`. Đã bỏ qua file tên UUID, chỉ gói lỗi tạo desktop thành `capcut_launch_failed`, lỗi khác được log traceback.
+- Backend 128 passed/1 skipped. Chưa xác minh: lần Start Editing đầy đủ từ dock trên bản đóng gói mới.
 
 ## 2026-12-17 — Sửa lô lỗi từ /code-review toàn bộ phase (A–G)
 

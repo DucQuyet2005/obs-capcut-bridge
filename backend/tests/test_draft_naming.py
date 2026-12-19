@@ -108,6 +108,24 @@ def test_wait_for_export_detects_capcut_renamed_file(tmp_path: Path):
     assert result == renamed
 
 
+def test_wait_for_export_ignores_capcut_uuid_temp_file(tmp_path: Path):
+    import threading
+    import time
+
+    from app.integrations.capcut.ui_automation import CapCutUiaAutomation
+
+    temp = tmp_path / "9db7c7c3-e619-48fe-ad64-e1095d371c95.mp4"
+    temp.write_bytes(b"x" * 10)
+
+    def finish():
+        time.sleep(5)
+        temp.rename(tmp_path / "Day 472.mp4")
+
+    threading.Thread(target=finish).start()
+    result = CapCutUiaAutomation._wait_for_export(tmp_path, set(), "Day 472", 30)
+    assert result == tmp_path / "Day 472.mp4"
+
+
 def test_wait_for_export_times_out_while_capcut_temp_folder_exists(tmp_path: Path):
     import pytest
 

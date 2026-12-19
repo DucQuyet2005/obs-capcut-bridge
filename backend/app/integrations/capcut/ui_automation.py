@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -56,6 +57,12 @@ def build_output_path(
     root = Path(str(configured)).expanduser() if configured else Path(config.capcut_output_dir)
     destination = root.resolve() / f"job-{job_id:06d}"
     return destination / f"{safe_filename(project_name)}.mp4"
+
+
+# CapCut writes "<uuid>.mp4" while rendering and renames it to the final name at the end.
+_TEMP_EXPORT = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$", re.IGNORECASE
+)
 
 
 class CapCutUiaAutomation:
@@ -590,7 +597,9 @@ class CapCutUiaAutomation:
             try:
                 if not temp.exists():
                     fresh = [
-                        p for p in folder.glob("*.mp4") if p.is_file() and p.name not in before
+                        p
+                        for p in folder.glob("*.mp4")
+                        if p.is_file() and p.name not in before and not _TEMP_EXPORT.match(p.name)
                     ]
                     fresh.sort(key=lambda p: (p.name.casefold() != wanted, p.name))
                     if fresh:
@@ -809,7 +818,12 @@ def _run_on_hidden_desktop(work):
         singletons = None
         saved = None
         try:
-            desktop = _HiddenDesktop()
+            try:
+                desktop = _HiddenDesktop()
+            except OSError as exc:
+                raise CapCutAutomationError(
+                    "capcut_launch_failed", "CapCut could not be opened in the background."
+                ) from exc
             # pywinauto keeps one process-wide UIA client bound to the desktop it was
             # created on; this thread needs its own, created after the desktop switch.
             from pywinauto import uia_defines
@@ -817,7 +831,9 @@ def _run_on_hidden_desktop(work):
             singletons = type(uia_defines.IUIA)._instances
             saved = singletons.pop(uia_defines.IUIA, None)
             outcome["value"] = work(desktop)
-        except BaseException as exc:  # noqa: BLE001 - re-raised on the calling thread.
+        except BaseException as exc:
+            if not isinstance(exc, CapCutAutomationError):
+                logging.getLogger(__name__).exception("CapCut automation failed")
             outcome["error"] = exc
         finally:
             if singletons is not None:
@@ -833,10 +849,6 @@ def _run_on_hidden_desktop(work):
     thread.join()
     if "error" in outcome:
         error = outcome["error"]
-        if isinstance(error, OSError) and not isinstance(error, CapCutAutomationError):
-            raise CapCutAutomationError(
-                "capcut_launch_failed", "CapCut could not be opened in the background."
-            ) from error
         raise error  # type: ignore[misc]
     return outcome["value"]
 
